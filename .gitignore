@@ -1,0 +1,19 @@
+# Run outputs and logs.
+/runs/
+/outputs/
+*.log
+
+# Local environments live in ~/.venvs/ps-helper; ignore any created by mistake.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Installed packages.
+node_modules/
+
+# Credentials.
+.env
+.env.*
+!.env.example
