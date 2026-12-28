@@ -9,6 +9,11 @@ the [archive](../archive/README.md).
 
 | Document | Purpose |
 | --- | --- |
-| _None yet_ | |
+| [Initial statement](2026-12-27-initial-statement.md) | What ps-helper is for: solutions repository, CLI, training process |
+| [Boundaries and online environment](2026-12-27-boundaries-and-online-environment.md) | Undecided split or merge with ps-checklist; a planned code-server for problem solving |
+| [Start with psh](2026-12-28-start-with-psh.md) | psh first; a sample database and Polygon-style stress tests later |
+| [Freedom in psh run](2026-12-28-run-freedom.md) | No `-Wall`, stack up to the memory limit, a mode as free as plain `g++` |
+| [Graders and file names](2026-12-28-graders-and-file-names.md) | Grader problems, finding graders, recognizing inputs and answers |
+| [Notes and solutions on the site](2026-12-28-notes-and-solutions-on-the-site.md) | Show both in ps-checklist; build psh login, psh push and the storage |
 
 [Internal documentation index](../README.md)

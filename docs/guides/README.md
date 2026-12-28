@@ -5,6 +5,6 @@ version-specific guidance against the current source before applying it.
 
 | Guide | Use |
 | --- | --- |
-| _None yet_ | |
+| [Using psh](psh.md) | Install psh, create contest folders, run solutions, save them to ps-checklist |
 
 [Internal documentation index](../README.md)

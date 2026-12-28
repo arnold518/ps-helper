@@ -4,6 +4,66 @@ Meaningful completed changes, newest first. Each entry says what changed and
 why, the checks run, and their limits. Current state is in the
 [status](STATUS.md).
 
+## 2026-12-28
+
+### `psh login` and `psh push`
+
+- Added signing in to ps-checklist and saving solution code there as versions.
+  The matching ps-checklist changes are in the
+  [record](records/2026-12-28-ps-checklist-changes-plan.md). The password is not
+  stored, and nothing is uploaded except by `psh push`.
+- Until `psh link` exists, the link is written by hand in `psh.toml`.
+- Checks: all 49 tests pass on native Ubuntu, and the whole path worked on a
+  temporary copy of the ps-checklist database and services. Not run on WSL or
+  against the public site, which does not have the storage yet.
+
+### `psh add`
+
+- Added `psh add` for more problems in the current contest. `psh new` now
+  always starts a new contest folder. Reasons are in the
+  [psh record](records/2026-12-28-psh-plan.md).
+- Checks: all 28 tests pass on native Ubuntu. Not run on WSL.
+
+### `psh new` and `psh run`
+
+- Added the `psh` package, its tests and a [guide](guides/psh.md). It replaces
+  the `mkdir`, `touch` and `g++` commands typed for each contest. Choices and
+  checks are in the [psh record](records/2026-12-28-psh-plan.md).
+- Left out on purpose: samples from a URL, waiting for the user's sample
+  database, and stress tests, waiting for a Polygon-style design.
+- Checks: All 23 tests pass.
+  On copies of 40 randomly chosen old solution folders, 39 ran without an error.
+  The other (`20251220/FF`) crashes the same way without `psh`. Answers are
+  rarely saved there, so this shows that they compile and run, not that they are
+  right. Not run on WSL.
+
+### Plans for the three parts
+
+- Added plans for the [training page](records/2026-12-28-training-page-plan.md),
+  the [editor page](records/2026-12-28-editor-page-plan.md) and
+  [psh](records/2026-12-28-psh-plan.md), and a build order in the
+  [initial design](records/2026-12-27-initial-design.md). No code, because the
+  plans are not agreed.
+- Checks: relative links resolve and `git diff --check` is clean. Sandbox and
+  compile measurements in the editor plan were run on the native Ubuntu host
+  only.
+
+## 2026-12-27
+
+### Initial statement and design proposal
+
+- Added the user's [initial statement](plans/2026-12-27-initial-statement.md),
+  a [second one](plans/2026-12-27-boundaries-and-online-environment.md) on the
+  boundary with ps-checklist and an online environment,
+  and an open [design record](records/2026-12-27-initial-design.md) with the
+  investigation behind it. Wrote the project overview in `AGENTS.md` and the
+  `README.md` description from the statement.
+- Left out on purpose: the shared conversation's link and personal practice
+  statistics, because the repository is public; and code, because the design
+  is not agreed.
+- Checks: relative links in the edited files resolve; `git diff --check` is
+  clean. There is nothing to build or test.
+
 ## 2026-12-26
 
 ### Repository and recording system

@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-26.
+Updated: 2026-12-28.
 
 This is the living project-wide view. Rewrite it when the implementation or
 work state changes. Keep dated decisions and validation results in
@@ -11,13 +11,37 @@ work state changes. Keep dated decisions and validation results in
 
 - The documentation and recording system, taken from `lifelog` and
   `connecting-the-dots`.
-- No code.
+- The [initial statement](plans/2026-12-27-initial-statement.md) of what to
+  build.
+- `psh new`, `add` and `run` ([guide](guides/psh.md)), tested on the native Ubuntu
+  host only.
+- `psh login` and `push`. `push` works only after ps-checklist's new storage is
+  released on the public site.
 
 ## In progress
 
-_Nothing yet._
+The user chose to start with psh. The two pages wait for their agreement.
+
+- [Initial design](records/2026-12-27-initial-design.md): overview, decisions
+  so far and build order.
+- [Training page](records/2026-12-28-training-page-plan.md): timer and evidence
+  in ps-checklist, and the attempt record all parts share.
+- [Editor page](records/2026-12-28-editor-page-plan.md): online C++ IDE with a
+  terminal, running code on the user's machine.
+- [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next: samples
+  from the database the user is preparing, then Polygon-style stress tests.
+- [psh link](records/2026-12-28-psh-link-plan.md): plan for linking folders to
+  problems and collecting samples and graders.
+- [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
+  code storage and repeated practice records are built, not released. To do: the
+  release, and showing notes and solutions on the site.
 
 ## Open items
 
-- The user's statement of what ps-helper should do. Until it exists, the
-  overview in `AGENTS.md` and the `README.md` description stay unwritten.
+- The agreed `psh run` changes in the [psh record](records/2026-12-28-psh-plan.md)
+  are not built.
+- The existing local ps-checklist database refuses new migrations, because its
+  history lists three that are not in the repository.
+- `psh` has not been run on WSL.
+- The sample file names inside a real World Finals package are unverified.
+- The shared conversation about the training process could not be read.

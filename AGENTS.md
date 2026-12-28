@@ -8,11 +8,26 @@ before continuing its work.
 
 ## Project Overview
 
-_Not written yet._ The user has not stated what ps-helper should do. Do not
-infer a scope from the name. When the user states it, keep the statement as
-written in [docs/plans/](docs/plans/README.md) and summarize it here.
+ps-helper helps the user with problem solving and competitive programming. It
+is planned in three parts: a training page with timers and evidence for each
+phase (idea on paper, implementation on paper, code), an online C++ editor page,
+and the `psh` command-line tool. See the
+[design overview](docs/records/2026-12-27-initial-design.md). The
+[initial statement](docs/plans/2026-12-27-initial-statement.md) has the user's
+words. Keep later statements as written in [docs/plans/](docs/plans/README.md).
 
-There is no code yet. Add build, run and test commands here when they exist.
+`psh` is Python in `src/psh/`, with no dependencies; so far it has `new`,
+`add`, `run`, `login` and `push` ([guide](docs/guides/psh.md)). The two pages
+are only planned.
+
+```bash
+uv venv --python 3.13 ~/.venvs/ps-helper
+VIRTUAL_ENV=~/.venvs/ps-helper uv pip install -e . pytest pytest-xdist
+~/.venvs/ps-helper/bin/python -m pytest -q -n 2
+```
+
+The tests compile small programs with `g++`. `src/psh/template.cpp` is the
+user's own template and does not compile until `MAXN` is filled in.
 
 ## Project rules
 
