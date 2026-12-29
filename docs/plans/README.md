@@ -14,6 +14,7 @@ the [archive](../archive/README.md).
 | [Start with psh](2026-12-28-start-with-psh.md) | psh first; a sample database and Polygon-style stress tests later |
 | [Freedom in psh run](2026-12-28-run-freedom.md) | No `-Wall`, stack up to the memory limit, a mode as free as plain `g++` |
 | [Graders and file names](2026-12-28-graders-and-file-names.md) | Grader problems, finding graders, recognizing inputs and answers |
+| [Running, linking and saving](2026-12-28-running-and-linking.md) | Testcase output, unified file names, linking through ps-checklist, saving code |
 | [Notes and solutions on the site](2026-12-28-notes-and-solutions-on-the-site.md) | Show both in ps-checklist; build psh login, psh push and the storage |
 
 [Internal documentation index](../README.md)

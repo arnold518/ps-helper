@@ -4,6 +4,17 @@ Meaningful completed changes, newest first. Each entry says what changed and
 why, the checks run, and their limits. Current state is in the
 [status](STATUS.md).
 
+## 2026-12-29
+
+### Records for moving to another computer
+
+- Added a [record](records/2026-12-29-moving-computers.md) of what exists only on
+  the old computer and where the work stands. Gathered the agreed `psh run` changes
+  and the settled parts of `psh link` in one section each, and saved the user's
+  [answers](plans/2026-12-28-running-and-linking.md) behind them.
+- Checks: relative links in the edited pages resolve and `git diff --check` is
+  clean. No code changed and no tests were run.
+
 ## 2026-12-28
 
 ### `psh login` and `psh push`

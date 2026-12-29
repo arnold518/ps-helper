@@ -1,7 +1,7 @@
 # ps-checklist changes plan
 
 Started: 2026-12-28. Status: open. Code state: ps-helper `main` at `43c52ac`;
-ps-checklist `beta` at `cbfc188`. Plan only, nothing changed.
+ps-checklist `beta` at `cbfc188` when planned, built in `38deb91`.
 
 ## Summary
 
@@ -103,5 +103,18 @@ To do, also in ps-checklist's `docs/todo.md`:
 - Show saved solutions and notes on the site. Recommended, not decided: edit
   notes there as well, and keep them out of `psh`.
 - Release: back up the public database, migrate, deploy the Worker, publish.
+
+## 2026-12-29 — Before the release
+
+- Pushing ps-checklist's `beta` publishes the site, whose check now allows a second
+  practice record for a contest. The public database and API are not updated, so the
+  server still refuses one until the release. Nothing else on the site changes.
+- The public database's migration list must be read before anything is applied; the
+  three November migrations missing from the repository may be there too.
+- Unknown: whether the public database holds the practice records made on the local
+  one after its last export on 2026-11-21. If not, they need their own transfer,
+  because `deploy_database.py restore` accepts only an empty database.
+- The steps are in ps-checklist's
+  [to-do page](https://github.com/arnold518/ps-checklist/blob/beta/docs/todo.md).
 
 [Topic records](README.md)

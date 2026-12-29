@@ -1,14 +1,14 @@
 # psh link plan
 
-Started: 2026-12-28. Status: open. Code state: `main` at `43c52ac`, plan only.
+Started: 2026-12-28. Status: open. Code state: `main` at `fe460b2`; `psh link` and `psh fetch` are not built.
 
 ## Summary
 
-Plan, not yet accepted, for `psh link`: tell `psh` which contest or problem a
-folder is, bring in samples and graders, and give them the standard names that
-[`psh run`](2026-12-28-psh-plan.md) expects. Linking goes
-through ps-checklist and comes first; collecting files comes later. Next: the
-user's answer on starting with the public site.
+`psh link` tells `psh` which contest or problem a folder is, through
+ps-checklist. `psh fetch` later brings in samples and graders under the standard
+names that [`psh run`](2026-12-28-psh-plan.md) expects. `psh login` and
+`psh push` are built. Next: build `psh link` and `psh new LINK` when the user asks;
+the last section says what is settled.
 
 ## 2026-12-28 — Investigation
 
@@ -170,5 +170,20 @@ the practice record optional, and deleting a record keeps the code.
 
 Agreed by the user on 2026-12-28: `psh push` as proposed, with code saved only
 when the user runs it, not automatically by `psh run`.
+
+## 2026-12-29 — What is settled
+
+- Settled with the user: one job per command; linking goes through ps-checklist
+  and keeps the result there; `psh fetch` unifies names; `psh push` saves code only
+  when typed.
+- Start with the public site. `psh login --site` also accepts another address,
+  but the local server signs in with cookies, which `psh` does not support.
+- Proposed and not objected to: the numbered steps under "Linking through
+  ps-checklist", and `psh fetch` talking only to ps-checklist.
+- Until `psh link` exists, `contest` or `problem` is written by hand in `psh.toml`.
+  `psh link` must write the same keys, which `src/psh/push.py` reads.
+- Reusable from `src/psh/push.py`: comparing links, finding a contest or problem
+  in `/api/user/state`, matching folder names to labels, and choosing the practice
+  record within a day of the folder's date.
 
 [Topic records](README.md)

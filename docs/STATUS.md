@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-28.
+Updated: 2026-12-29.
 
 This is the living project-wide view. Rewrite it when the implementation or
 work state changes. Keep dated decisions and validation results in
@@ -31,10 +31,13 @@ The user chose to start with psh. The two pages wait for their agreement.
 - [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next: samples
   from the database the user is preparing, then Polygon-style stress tests.
 - [psh link](records/2026-12-28-psh-link-plan.md): plan for linking folders to
-  problems and collecting samples and graders.
+  problems, and for `psh fetch`, which collects samples and graders.
 - [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
   code storage and repeated practice records are built, not released. To do: the
   release, and showing notes and solutions on the site.
+
+- [Moving to another computer](records/2026-12-29-moving-computers.md): what Git
+  does not carry, and where the work stands. Start here on the new computer.
 
 ## Open items
 
