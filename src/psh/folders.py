@@ -1,4 +1,4 @@
-"""Create contest folders: YYYYMMDD/AA/main.cpp."""
+"""Contest folders, YYYYMMDD/AA/main.cpp, and their psh.toml files."""
 
 import os
 import re
@@ -31,6 +31,48 @@ def load_config():
     return config
 
 
+def read_settings(folder):
+    path = folder / 'psh.toml'
+    try:
+        settings = tomllib.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise PshError(f'{path}: {error}') from None
+    for key in ('contest', 'problem'):
+        if not isinstance(settings.get(key, ''), str):
+            raise PshError(f'{path}: {key} must be a link in quotes')
+    names = settings.get('solution', [])
+    if not isinstance(names, list) or not all(isinstance(name, str) and Path(name).name == name for name in names):
+        raise PshError(f'{path}: solution must be a list of file names, such as ["fish.cpp"]')
+    return settings
+
+
+def write_setting(folder, key, value):
+    """Set one line of psh.toml and keep the rest as it is."""
+    path = folder / 'psh.toml'
+    expected = {**read_settings(folder), key: value}
+    text = path.read_text() if path.exists() else ''
+    line = f'{key} = "{value}"'
+    changed, count = re.subn(rf'(?m)^[ \t]*{key}[ \t]*=.*$', lambda match: line, text, count=1)
+    if not count:
+        changed = f'{line}\n{text}'
+    try:
+        correct = tomllib.loads(changed) == expected
+    except tomllib.TOMLDecodeError:
+        correct = False
+    if not correct:
+        raise PshError(f'{path} could not be changed safely. Write this line in it: {line}')
+    temporary = folder / '.psh.toml.new'
+    temporary.write_text(changed)
+    os.replace(temporary, path)
+
+
+def folder_name(label):
+    """The folder of a problem: A is AA, and C1 is C1."""
+    return label.upper() * 2 if re.fullmatch('[A-Za-z]', label) else label
+
+
 def folder_names(problems):
     """['3'] -> AA BB CC; ['a', 'B1'] -> AA B1."""
     if len(problems) == 1 and problems[0].isdecimal():
@@ -42,7 +84,7 @@ def folder_names(problems):
     for label in problems:
         if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', label):
             raise PshError(f'"{label}" is not a problem label. Use a number, or labels such as A B C1.')
-        name = label.upper() * 2 if len(label) == 1 else label
+        name = folder_name(label)
         if name not in names:
             names.append(name)
     return names
@@ -86,9 +128,23 @@ def new_contest_folder(name=None):
         return folder
 
 
+def is_marked_contest(folder):
+    return is_dated(folder.name) or 'contest' in read_settings(folder)
+
+
 def is_contest(folder):
-    """A dated folder, or one whose subfolders hold solutions (a named contest)."""
-    return is_dated(folder.name) or any(not is_dated(path.parent.name) for path in folder.glob('*/main.cpp'))
+    """A dated or linked folder, or one whose subfolders hold solutions (a named contest)."""
+    if is_marked_contest(folder):
+        return True
+    # A problem can have solutions in subfolders too, such as AA/brute/main.cpp.
+    if is_marked_contest(folder.parent) or (folder / 'main.cpp').exists():
+        return False
+    return any(not is_dated(path.parent.name) for path in folder.glob('*/main.cpp'))
+
+
+def is_problem(folder):
+    """A folder in a contest, or any other folder with a solution."""
+    return not is_contest(folder) and (is_marked_contest(folder.parent) or any(folder.glob('*.cpp')))
 
 
 def current_contest():

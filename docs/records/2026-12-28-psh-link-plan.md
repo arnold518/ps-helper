@@ -1,14 +1,15 @@
 # psh link plan
 
-Started: 2026-12-28. Status: open. Code state: `main` at `fe460b2`; `psh link` and `psh fetch` are not built.
+Started: 2026-12-28. Status: open. Code state: planned at `fe460b2`, `psh link` built on `604c1e1`; `psh fetch` is not built.
 
 ## Summary
 
 `psh link` tells `psh` which contest or problem a folder is, through
 ps-checklist. `psh fetch` later brings in samples and graders under the standard
 names that [`psh run`](2026-12-28-psh-plan.md) expects. `psh login` and
-`psh push` are built. Next: build `psh link` and `psh new LINK` when the user asks;
-the last section says what is settled.
+`psh push` are built, and so are `psh link` and `psh new LINK`; the last section says how
+they differ from the plan. `psh fetch` still needs a design in ps-checklist; the section
+before it has the proposal.
 
 ## 2026-12-28 — Investigation
 
@@ -185,5 +186,78 @@ when the user runs it, not automatically by `psh run`.
 - Reusable from `src/psh/push.py`: comparing links, finding a contest or problem
   in `/api/user/state`, matching folder names to labels, and choosing the practice
   record within a day of the folder's date.
+
+## 2026-12-29 — Is the plan strong enough? (investigation)
+
+The user wants contests that are not in ps-checklist, such as new Codeforces ones, added
+and their problems registered. Checked against ps-checklist `beta` at `e4c5bfa`; no code
+changed and nothing was imported.
+
+Adding a contest is already possible with the released API: queue a fetch, then
+`/user/import`, which creates the contest and every problem with its own ID and saves the
+contest for the user. It covers Codeforces contests and gyms, AtCoder and DOJ. The local
+readers were run on real pages and took 0.2 to 4.2 seconds each:
+
+| Page | Result |
+| --- | --- |
+| Codeforces 2050, gym 105789, AtCoder ABC 380 | Complete problem lists |
+| A problem of each | Samples found |
+| QOJ 8674 | Samples, and an attachments link |
+| oj.uz `IOI22_fish` | No samples; a link to the package `fish.zip` |
+
+Gaps in `psh link`:
+
+- **Duplicates.** The import finds an existing contest or problem only by the same
+  judge's link. In the local copy, 802 of 1,460 contests have a QOJ link and no Codeforces
+  or AtCoder link. Importing the gym copy of one would create a second contest and second
+  problems, and split statuses and code between them.
+- **Problem links.** There is no import for one problem. For Codeforces and AtCoder the
+  contest is in the link, so `psh` can import that.
+- **Waiting.** An import needs the crawler running. Folders must be created anyway, and
+  linking finished later. A contest whose problems are not published yet cannot be
+  imported.
+- Missing QOJ and oj.uz contests still go through admin review. The crawler has no
+  Codeforces login, so private and group contests are not expected to work.
+
+Gaps in `psh fetch`: the public API can queue only whole contests for Codeforces and
+AtCoder, and nothing for QOJ or oj.uz problems. Imports drop samples, and there is no
+place to keep samples or graders.
+
+Proposed, not decided:
+
+1. Before importing, look for a catalog contest with a similar title and ask whether it is
+   the same. If so, use it and import nothing.
+2. `psh fetch` stage 1: ps-checklist reads a problem's samples through the crawler and keeps
+   them privately by problem ID. `psh` writes `1.in` and `1.ans`. A statement that exists
+   only as PDF gives none.
+3. Stage 2: grader packages from oj.uz, then QOJ attachments, which may need the login.
+
+## 2026-12-29 — `psh link` built
+
+The user agreed to the behavior and the folder rules, now in the [guide](../guides/psh.md),
+and asked for it to be built. The code is `src/psh/link.py`, with the folder rules in
+`folders.py`.
+
+Differences from what was described:
+
+- **Finding duplicates** uses problem titles, not contest titles, which often differ
+  completely between judges. Measured on 14 contests that have both a QOJ and a Codeforces
+  link: 12 share at least 90% of their titles, and two old NWERCs 40% and 20%. The best
+  match among other contests was 11%. `psh` asks from 30%, so it misses some, such as
+  contests with translated titles. Two ordinary rounds of one judge are never compared,
+  since divisions share problems.
+- **Folder rules**: a folder without a date that has its own `main.cpp` is a problem, even
+  with solutions in subfolders. Otherwise `mock-3/AA` with `brute/main.cpp` would be a
+  contest.
+- **Shared links**: 31 contests have only an official link that others also have. Their
+  ps-checklist ID is written in `psh.toml`.
+- A link that the judge says does not exist is refused and not saved.
+
+Verification: all 92 tests pass on native Ubuntu. With a copy of a real practice folder,
+the full catalog and the live crawler, through its guest access: a known gym, a title
+search, a QOJ contest found from its gym copy, a new Codeforces round, a contest that does
+not exist, and an AtCoder problem. The import and practice calls were simulated there, to
+leave the real data alone. The practice call had worked online for `psh push`; the import
+call has not been run from `psh`. Not run on WSL.
 
 [Topic records](README.md)

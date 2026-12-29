@@ -16,6 +16,8 @@ work state changes. Keep dated decisions and validation results in
 - `psh new`, `add` and `run` ([guide](guides/psh.md)), tested on native Ubuntu
   and WSL.
 - `psh login` and `push`, which save code to the online ps-checklist.
+- `psh link` and `psh new LINK`, which connect folders to ps-checklist and import missing
+  contests. The import has not been run with a signed-in account.
 
 ## In progress
 
@@ -29,8 +31,8 @@ The user chose to start with psh. The two pages wait for their agreement.
   terminal, running code on the user's machine.
 - [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next: samples
   from the database the user is preparing, then Polygon-style stress tests.
-- [psh link](records/2026-12-28-psh-link-plan.md): plan for linking folders to
-  problems, and for `psh fetch`, which collects samples and graders.
+- [psh link](records/2026-12-28-psh-link-plan.md): built. Next in the same record is
+  `psh fetch`, for samples and graders, which needs storage in ps-checklist.
 - [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
   code storage, repeated practice, and notes and solutions on the site are online.
   To do: moving the crawler. Sample storage comes later.

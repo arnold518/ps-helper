@@ -17,7 +17,7 @@ and the `psh` command-line tool. See the
 words. Keep later statements as written in [docs/plans/](docs/plans/README.md).
 
 `psh` is Python in `src/psh/`, with no dependencies; so far it has `new`,
-`add`, `run`, `login` and `push` ([guide](docs/guides/psh.md)). The two pages
+`add`, `run`, `login`, `link` and `push` ([guide](docs/guides/psh.md)). The two pages
 are only planned.
 
 ```bash

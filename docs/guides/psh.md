@@ -1,7 +1,8 @@
 # Using psh
 
 `psh` sets up contest folders and runs solutions against their inputs. It
-needs Python 3.11 or newer, `uv` and `g++`. Only `login` and `push` use the network.
+needs Python 3.11 or newer, `uv` and `g++`. Only `login`, `link`, `push`
+and `new` with a link use the network.
 
 ## Install
 
@@ -26,6 +27,7 @@ Optional settings, in `~/.config/psh/`:
 psh new 13           # today's folder with AA to MM
 psh new A B C1 C2    # AA BB C1 C2
 psh new 8 -n mock-3  # another folder name
+psh new https://codeforces.com/gym/105789   # its problems, already linked
 ```
 
 Each problem folder gets `main.cpp` and an empty `1.in`. `psh new` always starts
@@ -41,6 +43,43 @@ psh add D E F1       # DD EE F1
 ```
 
 A problem folder that already contains anything is left unchanged.
+
+## Link folders to ps-checklist
+
+This needs `psh login`, described below. `psh link` tells `psh` which contest or problem
+a folder is.
+
+```bash
+psh link https://codeforces.com/gym/105789   # this contest
+psh link latin america 2025                  # search contest titles
+psh link                                     # your practice records of this day
+```
+
+It shows which problem each folder is and asks before linking. Then it creates the
+practice record with the folder's date, unless there is one within a day, and writes
+`psh.toml`. It never changes your code or creates folders.
+
+A problem link, used inside a problem folder, links only that problem and creates no
+practice record. A contest link used there is for the contest folder above.
+
+| Folder | Counts as |
+| --- | --- |
+| Name starts with a date, or `psh.toml` has `contest` | Contest |
+| Inside one of those, or has its own `main.cpp` | Problem |
+| Subfolders with `main.cpp` | Contest |
+| Any other folder with a `.cpp` file | Problem |
+
+A missing Codeforces, gym, AtCoder or DOJ contest is imported into ps-checklist. Only whole
+contests can be imported, so a missing Codeforces or AtCoder problem brings its contest. If
+an existing contest shares many problem titles, `psh` first asks whether it is the same
+one. Say yes to avoid a duplicate. An import stays even if you then decide not to link.
+
+If the import has to wait, because the crawler is offline or the problems are not
+published, the link is saved. Run `psh link` again later. `psh new` with a link then makes
+`AA` to `MM`. Contests of other judges must be added on the site.
+
+Linking to another contest keeps the old practice record. Delete it on the site if it was
+a mistake.
 
 ## Run a solution
 
@@ -88,8 +127,8 @@ psh push             # save changed solutions
 `psh login` keeps the session, not the password, in `~/.config/psh/session.json`,
 readable only by you. `--site URL` uses another ps-checklist site.
 
-`psh push` needs to know the contest. Write its link in `psh.toml` in the contest
-folder; the contest must already be in your ps-checklist:
+`psh push` needs a linked folder. `psh link` writes this in `psh.toml` in the contest
+folder:
 
 ```toml
 contest = "https://codeforces.com/gym/105789"

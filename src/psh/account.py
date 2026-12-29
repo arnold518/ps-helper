@@ -131,6 +131,11 @@ def renew(used):
 
 def call(path, body=None):
     """Call the ps-checklist API as the signed-in user."""
+    return exchange(path, body)['data']
+
+
+def exchange(path, body=None):
+    """The same, with the whole reply: a running job has no data yet."""
     session = read_session()
     if session['expires'] < time.time() + 60:
         session = renew(session['access'])
@@ -140,8 +145,8 @@ def call(path, body=None):
             break
         session = renew(session['access'])
     reply = decode(data)
-    if status == 200 and reply.get('ok') is True:
-        return reply['data']
+    if status in (200, 202) and reply.get('ok') is True:
+        return reply
     error = reply.get('error')
     message = error.get('message') if isinstance(error, dict) else None
     raise ApiError(message or f'ps-checklist replied with error {status}.', status)

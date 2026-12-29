@@ -6,6 +6,19 @@ why, the checks run, and their limits. Current state is in the
 
 ## 2026-12-29
 
+### psh link
+
+- Added `psh link` and `psh new LINK` ([guide](guides/psh.md),
+  [record](records/2026-12-28-psh-link-plan.md)). They find a contest or problem in
+  ps-checklist, import a missing contest, create the practice record and write `psh.toml`,
+  so it is no longer written by hand.
+- Before an import, `psh` compares problem titles with known contests and asks, because
+  ps-checklist recognizes a contest only by the same judge's link.
+- `psh add` no longer takes a problem folder with a solution in a subfolder for a contest.
+- Checks: 92 tests pass on native Ubuntu. Also tried on a copy of a real practice folder
+  with the full catalog and the live crawler. The import and practice calls were only
+  simulated. Not run on WSL.
+
 ### Data policy and the online release
 
 - Recorded that all real data lives in the online ps-checklist, and what was

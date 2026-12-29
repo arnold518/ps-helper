@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from psh import PshError, account, cli, folders, push
+from psh import PshError, account, cli, folders, link, push
 
 GYM = 'https://codeforces.com/gym/105789'
 
@@ -258,10 +258,10 @@ def test_solution_files(tmp_path):
     ('problem', 'https://qoj.ac/contest/2522/problem/14601', 'https://qoj.ac/problem/14601'),
 ])
 def test_links_to_the_same_thing(kind, first, second):
-    assert push.link_key(first, kind) == push.link_key(second, kind)
+    assert link.link_key(first, kind) == link.link_key(second, kind)
 
 
 def test_different_problems_stay_different():
-    keys = {push.link_key(link, 'problem') for link in (
+    keys = {link.link_key(address, 'problem') for address in (
         f'{GYM}/problem/A', f'{GYM}/problem/B', 'https://codeforces.com/contest/105789/problem/A')}
     assert len(keys) == 3

@@ -1,79 +1,17 @@
 """Find which problem each folder is, and its solution files."""
 
 import re
-import tomllib
-from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from . import PshError, folders
+from . import PshError
+from .folders import folder_name, read_settings
+from .link import find
 
 GRADERS = {'grader', 'stub'}
 MAX_FILES = 10
 MAX_BYTES = 262144
-HOW_TO_LINK = ('This folder is not linked. Put the contest link in psh.toml in the contest folder, for example:\n'
-               '  contest = "https://codeforces.com/gym/105789"\n'
-               'or, for a single problem, in the problem folder:\n'
-               '  problem = "https://codeforces.com/contest/954/problem/G"')
-
-
-def read_settings(folder):
-    path = folder / 'psh.toml'
-    try:
-        settings = tomllib.loads(path.read_text())
-    except FileNotFoundError:
-        return {}
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
-        raise PshError(f'{path}: {error}') from None
-    for key in ('contest', 'problem'):
-        if not isinstance(settings.get(key, ''), str):
-            raise PshError(f'{path}: {key} must be a link in quotes')
-    names = settings.get('solution', [])
-    if not isinstance(names, list) or not all(isinstance(name, str) and Path(name).name == name for name in names):
-        raise PshError(f'{path}: solution must be a list of file names, such as ["fish.cpp"]')
-    return settings
-
-
-def link_key(link, kind):
-    """One form for the different links to the same contest or problem."""
-    link = link.strip()
-    parts = urlsplit(link if '://' in link else 'https://' + link)
-    host = (parts.hostname or '').removeprefix('www.')
-    path = parts.path.rstrip('/')
-    if host == 'codeforces.com':
-        path = re.sub(r'^/problemset/problem/(\d+)/(\w+)$', r'/contest/\1/problem/\2', path)
-        path = re.sub(r'^/problemset/gymProblem/(\d+)/(\w+)$', r'/gym/\1/problem/\2', path)
-        if kind == 'problem':
-            path = re.sub(r'/problem/\w+$', lambda match: '/problem/' + match[0][9:].upper(), path)
-    elif host == 'qoj.ac' and kind == 'problem':
-        path = re.sub(r'^/contest/\d+/problem/', '/problem/', path)
-    elif host == 'doj.kr':
-        path = re.sub(r'^/(en|ko)/', '/', path)
-    if kind == 'contest' and host in ('codeforces.com', 'qoj.ac', 'atcoder.jp'):
-        path = re.sub(r'^(/(?:contest|contests|gym)/[^/]+)/.*$', r'\1', path)
-    return host + path
-
-
-def find(entries, link, kind):
-    key = link_key(link, kind)
-    found = [entry for entry in entries if any(
-        value and name != 'standings' and link_key(value, kind) == key for name, value in entry['link'].items())]
-    if not found:
-        raise PshError(f'{link} is not in your ps-checklist. Add the contest on the site first.')
-    if len(found) > 1:
-        raise PshError(f'{link} matches several {kind}s in ps-checklist. Use a judge link.')
-    return found[0]
-
-
-def practice_for(state, contest, folder):
-    """The practice record of this contest nearest to the folder's date."""
-    if not folders.is_dated(folder.name):
-        return None
-    day = datetime.strptime(folder.name[:8], '%Y%m%d')
-    records = [(abs((datetime.strptime(record['date'], '%Y-%m-%d') - day).days), record['id'])
-               for record in state['practiceRecords'] if record['contestId'] == contest['id']]
-    # Judge sync uses UTC dates, which can be a day away.
-    return min(((away, name) for away, name in records if away <= 1), default=(0, None))[1]
+HOW_TO_LINK = ('This folder is not linked. Link it to its contest, or to a single problem, for example:\n'
+               '  psh link https://codeforces.com/gym/105789')
 
 
 def linked_folders(here):
@@ -99,10 +37,9 @@ def problem_for(state, contest, folder):
         return problem['id'], label or problem['title'], label is not None
     # Folder AA is problem A.
     names = {entry['problemId']: str(entry['index']) for entry in members}
-    matches = [key for key, label in names.items()
-               if folder.name.upper() == (label * 2 if len(label) == 1 else label).upper()]
+    matches = [key for key, label in names.items() if folder.name.upper() == folder_name(label).upper()]
     if len(matches) != 1:
-        raise PshError('no such problem in this contest; put problem = "link" in its psh.toml')
+        raise PshError('no such problem in this contest; go into it and link it with psh link')
     return matches[0], names[matches[0]], True
 
 
