@@ -13,10 +13,9 @@ work state changes. Keep dated decisions and validation results in
   `connecting-the-dots`.
 - The [initial statement](plans/2026-12-27-initial-statement.md) of what to
   build.
-- `psh new`, `add` and `run` ([guide](guides/psh.md)), tested on the native Ubuntu
-  host only.
-- `psh login` and `push`. `push` works only after ps-checklist's new storage is
-  released on the public site.
+- `psh new`, `add` and `run` ([guide](guides/psh.md)), tested on native Ubuntu
+  and WSL.
+- `psh login` and `push`, which save code to the online ps-checklist.
 
 ## In progress
 
@@ -33,9 +32,8 @@ The user chose to start with psh. The two pages wait for their agreement.
 - [psh link](records/2026-12-28-psh-link-plan.md): plan for linking folders to
   problems, and for `psh fetch`, which collects samples and graders.
 - [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
-  code storage and repeated practice records are built, not released. To do: the
-  release, and showing notes and solutions on the site.
-
+  code storage, repeated practice, and notes and solutions on the site are online.
+  To do: moving the crawler. Sample storage comes later.
 - [Moving to another computer](records/2026-12-29-moving-computers.md): what Git
   does not carry, and where the work stands. Start here on the new computer.
 
@@ -43,8 +41,11 @@ The user chose to start with psh. The two pages wait for their agreement.
 
 - The agreed `psh run` changes in the [psh record](records/2026-12-28-psh-plan.md)
   are not built.
-- The existing local ps-checklist database refuses new migrations, because its
+- The old computer's ps-checklist database refuses new migrations, because its
   history lists three that are not in the repository.
-- `psh` has not been run on WSL.
+- The online ps-checklist database has the user's records; the user checked the
+  old computer for anything more. The new practice folder is a partial copy without
+  file times, which matters only for importing old solutions
+  ([record](records/2026-12-29-moving-computers.md)).
 - The sample file names inside a real World Finals package are unverified.
 - The shared conversation about the training process could not be read.

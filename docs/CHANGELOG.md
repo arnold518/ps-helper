@@ -6,6 +6,15 @@ why, the checks run, and their limits. Current state is in the
 
 ## 2026-12-29
 
+### Data policy and the online release
+
+- Recorded that all real data lives in the online ps-checklist, and what was
+  released there, including 541 problem titles changed to QOJ's, in the [record](records/2026-12-28-ps-checklist-changes-plan.md).
+  Recorded the first checks on the new computer in the
+  [moving record](records/2026-12-29-moving-computers.md). No `psh` code changed.
+- Checks: all 49 `psh` tests pass on WSL and native Ubuntu, and `psh login` and
+  `psh push` worked on the public site with a temporary account.
+
 ### Records for moving to another computer
 
 - Added a [record](records/2026-12-29-moving-computers.md) of what exists only on

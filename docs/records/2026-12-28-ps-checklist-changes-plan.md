@@ -5,11 +5,10 @@ ps-checklist `beta` at `cbfc188` when planned, built in `38deb91`.
 
 ## Summary
 
-What ps-checklist needs so that `psh` can link folders and save code. The
-solutions table, its API and repeated practice records are built and tested, but
-not released. `psh login` and `psh push` use them. Still to do: show
-notes and solutions on the site, and the public release. Sample storage and the
-training tables come later.
+What ps-checklist needs so that `psh` can save code. The solutions table and
+repeated practice are in the online database, and the site's notes and solutions
+panel, the API and `psh push` work online. Still to do: moving the crawler.
+Sample storage and the training tables come later.
 
 ## 2026-12-28 — What was checked
 
@@ -116,5 +115,49 @@ To do, also in ps-checklist's `docs/todo.md`:
   because `deploy_database.py restore` accepts only an empty database.
 - The steps are in ps-checklist's
   [to-do page](https://github.com/arnold518/ps-checklist/blob/beta/docs/todo.md).
+
+## 2026-12-29 — Policy and the online release, first part
+
+The user accepted a policy and asked for all of it to be done: all real data is
+online, local databases are disposable copies, code goes up and shared data comes
+down. It is ps-checklist's guide `docs/guides/data.md`. Notes are therefore edited on
+the site and stay out of `psh`.
+
+- **Backup**: a new script copies the online database and notes. The copy was
+  restored into a temporary database with equal counts.
+- **Online database**: 47 migrations were applied, and none is unknown to the
+  repository. After a rehearsal on the restored copy, the two of 2026-12-28 were
+  applied. The 285 practice records, 1,460 contests and 9,630 problems remained.
+- **Held back**: two November migrations that would change 541 problem titles.
+  The user decides.
+- **Site**: the problem panel shows and edits the note, and lists saved code with
+  copy and delete. Checked in Chromium against the local database: saving, safe
+  display, drafts, two tabs in conflict, deletion, and a second account.
+- **Not done**: the API deployment needs the user's Cloudflare login, and the site
+  is published only after it. `psh push` was not tried online. The crawler and any
+  extra data are on the old computer.
+- Correction: `npm run worker:deploy` uses placeholder settings. Use the private
+  configuration named in the guide.
+
+## 2026-12-29 — Released
+
+- The API was deployed and the site published. Compared with the previous API
+  version, only the solution routes are new. The live API had two admins and the
+  private settings file one, so the file was corrected first.
+- Checked online with a temporary account, deleted afterwards: `psh login`; `psh push`
+  saving, repeating without a new version, and saving a change; two dates for one
+  contest; the practice record linked to the code; and the solutions and note panels
+  in Chromium. Row counts returned to those before the test.
+- Left: the 541 titles, and moving the crawler from the old computer. When the API
+  refuses a repeated date it gives only a general message; the site itself checks first.
+
+## 2026-12-29 — Titles
+
+The user chose to apply the two migrations held back above. After a fresh backup, 541
+problem titles changed online from the BOJ form to the QOJ form. No other part of any
+problem changed, and the public catalog shows all 541. No migration is pending.
+
+The larger one first failed and was rolled back whole: `deploy_database.py` misplaced its
+own entry when a title held the joined letter `ﬁ`. Fixed in ps-checklist with a test.
 
 [Topic records](README.md)

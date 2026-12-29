@@ -77,8 +77,8 @@ only means different.
 
 ## Save solutions to ps-checklist
 
-This needs a ps-checklist site with solution storage. The public site does not
-have it yet.
+This needs a ps-checklist account. Saved code appears under **Show solutions** in the
+problem's panel on the site.
 
 ```bash
 psh login            # asks for your ps-checklist email and password
