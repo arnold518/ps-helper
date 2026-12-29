@@ -1,9 +1,13 @@
 """Find input files, their expected answers, and compare outputs."""
 
+import hashlib
 import math
+import os
 import re
+import tempfile
 
-INPUT = re.compile(r'in\d*|.+\.in|(sample_)?input[._]?\d*\.txt')
+INPUT = re.compile(r'in\d*|\d+\.in')
+MARK = 'user.psh.sha256'
 
 
 def natural(name):
@@ -16,23 +20,56 @@ def find_inputs(folder):
     return sorted(paths, key=lambda path: natural(path.name))
 
 
-def answer_for(path):
-    """The expected answer beside an input, or None.
+def is_empty(path):
+    return path.stat().st_size < 4096 and not path.read_bytes().strip()
 
-    A bare `out`, `out2` is not used: in existing folders it is the program's
-    own output, redirected there by hand.
+
+def beside(path, kind):
+    """The file of an input: 1.in has 1.ans and 1.out, and in2 has ans2 and out2."""
+    if re.fullmatch(r'in\d*', path.name):
+        return path.with_name(kind + path.name[2:])
+    stem = path.stem if path.suffix in ('.in', '.txt') else path.name
+    return path.with_name(f'{stem}.{kind}')
+
+
+def answer_for(path):
+    answer = beside(path, 'ans')
+    return answer if answer.is_file() else None
+
+
+def save_output(path, output):
+    """Write the program's output beside its input. Return whether it was written.
+
+    The file carries a checksum, so one that the user wrote or changed, such as
+    an expected answer called 1.out, is recognized and left alone.
     """
-    name = path.name
-    if name.endswith('.in'):
-        candidates = [name[:-3] + '.ans', name[:-3] + '.out']
-    elif name.endswith('.txt'):
-        candidates = [name.replace('input', 'output')]
-    else:
-        candidates = ['ans' + name[2:]]
-    for candidate in candidates:
-        if path.with_name(candidate).is_file():
-            return path.with_name(candidate)
-    return None
+    target = beside(path, 'out')
+    if target.is_symlink() or target.exists() and not is_ours(target):
+        return False
+    handle, temporary = tempfile.mkstemp(dir=target.parent, prefix='.psh-')
+    try:
+        with os.fdopen(handle, 'wb') as file:
+            file.write(output)
+        os.chmod(temporary, 0o644)
+        os.setxattr(temporary, MARK, checksum(output))
+        os.replace(temporary, target)
+    except BaseException as error:
+        os.unlink(temporary)
+        if isinstance(error, OSError):
+            return False
+        raise
+    return True
+
+
+def checksum(data):
+    return hashlib.sha256(data).hexdigest().encode()
+
+
+def is_ours(path):
+    try:
+        return os.getxattr(path, MARK) == checksum(path.read_bytes())
+    except OSError:
+        return False
 
 
 def same_token(expected, actual, eps):

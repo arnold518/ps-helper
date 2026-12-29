@@ -6,6 +6,18 @@ why, the checks run, and their limits. Current state is in the
 
 ## 2026-12-29
 
+### psh run: graders, crash checks and clearer output
+
+- Built the changes agreed in the [psh record](records/2026-12-28-psh-plan.md): no `-Wall`,
+  1 GB of memory with the stack up to it, `grader.cpp` added when needed, fixed file names,
+  the program's output saved as `.out`, a crashed input run again with the `-g` checks, empty
+  inputs skipped, and a separate block for each testcase.
+- **Changed:** `.out` and `output.txt` files no longer count as expected answers, and inputs
+  such as `input.01.txt` must be named on the command line.
+- Checks: 110 tests pass, 40 times in a row, on native Ubuntu. Copies of 40 old solution
+  folders ran without a failure, and no source, input or answer in them changed. Not run on
+  WSL.
+
 ### psh link
 
 - Added `psh link` and `psh new LINK` ([guide](guides/psh.md),

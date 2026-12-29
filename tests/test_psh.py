@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from psh import PshError, cli, folders, runner, samples
+from psh import PshError, cli, folders, runner, samples, sources
 
 
 @pytest.fixture(autouse=True)
@@ -133,13 +133,47 @@ def test_bad_config_and_missing_folder_are_reported(home, capsys):
 # --- samples
 
 def test_inputs_and_answers(home):
-    for name in ('10.in', '2.in', '2.ans', '10.out', 'in', 'in2', 'ans2', 'out', 'out2', 'input.01.txt',
-                 'output.01.txt', 'sample_input.txt', 'main', 'notes.txt'):
+    for name in ('10.in', '2.in', '2.ans', '10.out', 'in', 'in2', 'ans2', 'out', 'out2', 'fish.in',
+                 'sample_input.txt', 'main', 'notes.txt'):
         (home / name).write_text('')
     found = {path.name: getattr(samples.answer_for(path), 'name', None) for path in samples.find_inputs(home)}
-    assert found == {'2.in': '2.ans', '10.in': '10.out', 'in': None, 'in2': 'ans2',
-                     'input.01.txt': 'output.01.txt', 'sample_input.txt': None}
+    assert found == {'2.in': '2.ans', '10.in': None, 'in': None, 'in2': 'ans2'}
     assert list(found)[:2] == ['2.in', '10.in']
+
+
+@pytest.mark.parametrize('name, answer', [('1.in', '1.ans'), ('in', 'ans'), ('in3', 'ans3'), ('fish.in', 'fish.ans'),
+                                          ('input.01.txt', 'input.01.ans'), ('grader.in.2', 'grader.in.2.ans')])
+def test_answer_names(home, name, answer):
+    assert samples.beside(home / name, 'ans').name == answer
+
+
+def test_saved_output_never_replaces_the_users_file(home):
+    path = home / '1.in'
+    path.write_text('')
+    assert samples.save_output(path, b'one') and samples.save_output(path, b'two')
+    assert (home / '1.out').read_bytes() == b'two'
+    (home / '1.out').write_text('edited')
+    assert not samples.save_output(path, b'three')
+    assert (home / '1.out').read_text() == 'edited'
+    assert sorted(p.name for p in home.iterdir()) == ['1.in', '1.out']
+
+
+# --- sources
+
+def test_main_is_found_only_in_code(home):
+    for text, found in (('int main() {}', True), ('signed main(){}', True), ('void main2() {}', False),
+                        ('// int main() {}\nint f();', False), ('/* int main()\n{} */', False),
+                        ('auto s = "main()";', False), ('auto s = "//"; int main() {}', True)):
+        (home / 'a.cpp').write_text(text)
+        assert sources.has_main(home / 'a.cpp') == found, text
+
+
+def test_fixed_names(home):
+    (home / 'a.cpp').write_text("""
+        // freopen("no.in", "r", stdin);
+        freopen("horses.in", "r", stdin); FILE *f = fopen( "log.txt","w" );
+        ifstream fin("b.in"); std::ofstream out{"b.out"}; ifstream g(argv[1]); fopen("/dev/tty", "r");""")
+    assert sources.fixed_names([home / 'a.cpp']) == (['horses.in', 'b.in'], ['log.txt', 'b.out'])
 
 
 def test_compare():
@@ -172,7 +206,10 @@ def test_run_reports_each_sample(home, capfd):
     assert cli.main(['run']) == 1
     out = capfd.readouterr().out
     assert '1.in  OK' in out and '2.in  WRONG' in out and '3.in  no answer file' in out
-    assert 'expected 5, got 4' in out and '1 OK, 1 failed' in out
+    assert 'expected 5, got 4' in out and '1 OK, 1 failed: 2.in, 1 without an answer: 3.in' in out
+    assert '  input\n    2 2\n  expected\n    5\n  output\n    4\n' in out
+    assert '    1 2\n' not in out and '  input\n    4 4\n' in out
+    assert (home / '1.out').read_text() == '3\n' and (home / '2.ans').read_text() == '5\n'
     assert cli.main(['run', '1.in', '3.in']) == 0
 
 
@@ -192,7 +229,81 @@ def test_run_without_main(home, capfd):
     assert cli.main(['run']) == 0
     (home / 'raft2.cpp').write_text('int main(){}')
     assert cli.main(['run']) == 2
-    assert 'psh run raft.cpp raft2.cpp' in capfd.readouterr().err
+    assert 'only raft.cpp raft2.cpp. ' in capfd.readouterr().err
+
+
+def test_a_grader_is_added(home, capfd):
+    (home / 'grader.cpp').write_text('#include <cstdio>\nint f();int main(){printf("%d",f());fputs("Correct",stderr);}')
+    (home / 'fish.cpp').write_text('int f(){return 7;}')
+    (home / 'fish.h').write_text('')
+    (home / 'main.cpp').write_text('not used')
+    (home / '1.in').write_text('')
+    assert cli.main(['run']) == 0
+    out = capfd.readouterr().out
+    assert '    7\n' in out and '  stderr\n    Correct\n' in out
+    (home / 'own.cpp').write_text('#include <cstdio>\nint main(){printf("own");}')
+    assert cli.main(['run', 'own.cpp']) == 0
+    assert '    own\n' in capfd.readouterr().out
+
+
+def test_the_solution_in_psh_toml(home, capfd):
+    (home / 'psh.toml').write_text('solution = ["b.cpp"]')
+    (home / 'a.cpp').write_text('x')
+    solution(home, 'int main(){puts("b");}', 'b.cpp')
+    (home / '1.in').write_text('')
+    assert cli.main(['run']) == 0
+    (home / 'b.cpp').unlink()
+    assert cli.main(['run']) == 2
+    assert 'named in psh.toml' in capfd.readouterr().err
+
+
+def test_empty_inputs_are_skipped(home, capfd):
+    solution(home, 'int main(){puts("x");}')
+    (home / '1.in').write_text('\n')
+    (home / '2.in').write_text('5')
+    assert cli.main(['run']) == 0
+    out = capfd.readouterr().out
+    assert 'Skipped, empty: 1.in' in out and '1.in  ' not in out
+    assert cli.main(['run', '1.in']) == 0
+    assert 'the input is empty' in capfd.readouterr().out
+
+
+@pytest.mark.parametrize('opening, name', [
+    ('freopen("horses.in","r",stdin);freopen("horses.out","w",stdout);', 'horses.in'),
+    ('freopen("horses.in","r",stdin);fclose(fopen("log.txt","w"));', '1.in')])
+def test_fixed_file_names(home, capfd, opening, name):
+    solution(home, SUM.replace('int a,b;', 'int a,b;' + opening))
+    (home / name).write_text('1 2')
+    (home / name).with_suffix('.ans').write_text('3')
+    (home / '1.ans').write_text('3')
+    before = {path.name for path in home.iterdir()}
+    assert cli.main(['run', name]) == 0
+    assert 'temporary folder' in capfd.readouterr().out
+    # Only the program and the saved output are new.
+    assert {path.name for path in home.iterdir()} - before == {'main', name.replace('.in', '.out')}
+
+
+def test_a_users_out_file_is_reported(home, capfd):
+    solution(home, SUM)
+    (home / '01.in').write_text('1 2')
+    (home / '01.out').write_text('4')
+    assert cli.main(['run']) == 0
+    out = capfd.readouterr().out
+    assert 'no answer file' in out and 'Not saved' in out and '01.out' in out
+    assert (home / '01.out').read_text() == '4'
+
+
+@pytest.mark.parametrize('body, message', [
+    ('int main(){\nstd::vector<int> v(3);volatile int i=1<<28;\nreturn v[i];}', 'main  main.cpp:8'),
+    ('int f(int n){volatile char pad[9999];pad[0]=n;\nreturn f(n+1)+pad[0];}\nint main(){return f(0);}', 'stack-overflow'),
+    ('int main(){raise(SIGSEGV);}', 'checks'),
+])
+def test_a_crash_is_run_again_with_checks(home, capfd, body, message):
+    solution(home, '#include <csignal>\n' + body)
+    (home / '1.in').write_text('1')
+    assert cli.main(['run']) == 1
+    out = capfd.readouterr().out
+    assert 'CRASH (SIGSEGV)' in out and message in out and '/usr/' not in out.split('  checks')[-1]
 
 
 def test_compile_error(home):
@@ -217,10 +328,13 @@ def test_limits(home, capfd, body, options, message):
 
 
 def test_deep_recursion_is_allowed(home):
-    solution(home, 'int f(int n){volatile char pad[64];pad[0]=n;return n?f(n-1)+pad[0]*0+1:0;}'
-                   'int main(){return f(1000000)!=1000000;}')
+    # About 800 MB of stack.
+    solution(home, 'int f(int n){volatile char pad[800];pad[0]=1;if(!n)return 0;int r=f(n-1);return r+pad[0];}'
+                   'int main(){return f(960000)!=960000;}')
     (home / '1.in').write_text('')
     assert cli.main(['run']) == 0
+    assert cli.main(['run', '-i']) == 0
+    assert cli.main(['run', '-m', '512']) == 1
 
 
 @pytest.mark.parametrize('body, message', [

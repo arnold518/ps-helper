@@ -13,8 +13,8 @@ work state changes. Keep dated decisions and validation results in
   `connecting-the-dots`.
 - The [initial statement](plans/2026-12-27-initial-statement.md) of what to
   build.
-- `psh new`, `add` and `run` ([guide](guides/psh.md)), tested on native Ubuntu
-  and WSL.
+- `psh new`, `add` and `run` ([guide](guides/psh.md)). The present `run`, with graders,
+  fixed file names and crash checks, was tested on native Ubuntu only.
 - `psh login` and `push`, which save code to the online ps-checklist.
 - `psh link` and `psh new LINK`, which connect folders to ps-checklist and import missing
   contests. The import has not been run with a signed-in account.
@@ -41,8 +41,6 @@ The user chose to start with psh. The two pages wait for their agreement.
 
 ## Open items
 
-- The agreed `psh run` changes in the [psh record](records/2026-12-28-psh-plan.md)
-  are not built.
 - The old computer's ps-checklist database refuses new migrations, because its
   history lists three that are not in the repository.
 - The online ps-checklist database has the user's records; the user checked the

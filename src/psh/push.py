@@ -14,6 +14,10 @@ HOW_TO_LINK = ('This folder is not linked. Link it to its contest, or to a singl
                '  psh link https://codeforces.com/gym/105789')
 
 
+class SeveralFiles(PshError):
+    pass
+
+
 def linked_folders(here):
     """Return the contest folder and its link, or None, and the problem folders to save."""
     if link := read_settings(here).get('contest'):
@@ -58,7 +62,7 @@ def solution_names(folder):
     if 'main.cpp' in found:
         return ['main.cpp']
     if len(found) > 1:
-        raise PshError(f'several .cpp files; put solution = ["{found[0]}"] in its psh.toml')
+        raise SeveralFiles(f'several .cpp files; put solution = ["{found[0]}"] in its psh.toml')
     return found
 
 

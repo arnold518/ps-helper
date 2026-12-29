@@ -15,11 +15,10 @@ from pathlib import Path
 
 from . import PshError
 
-FLAGS = ['-std=gnu++20', '-Wall', '-Wfatal-errors']
+FLAGS = ['-std=gnu++20', '-Wfatal-errors']
 FAST = ['-O2']
 CHECKED = ['-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-D_GLIBCXX_ASSERTIONS']
 OUTPUT_LIMIT = 64 * 1024 * 1024
-STACK = 256 * 1024 * 1024
 BITS = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*<bits/stdc\+\+\.h>', re.M)
 
 
@@ -84,29 +83,68 @@ class Result:
     memory: int  # bytes
     output: bytes
     errors: bytes
+    by_signal: bool = False
 
 
-def execute(program, input_path, seconds, memory, checked=False):
-    """Run once with input from a file, in the input's folder."""
+def limit_to(kind, value):
+    hard = resource.getrlimit(kind)[1]
+    if hard != resource.RLIM_INFINITY:
+        value = min(value, hard)
+    resource.setrlimit(kind, (value, hard))
+
+
+def execute_by_hand(program, memory):
+    """Run in the terminal without limits. The stack may still use all the memory."""
+    return subprocess.run([str(program.resolve())],
+                          preexec_fn=lambda: limit_to(resource.RLIMIT_STACK, memory)).returncode
+
+
+def execute(program, input_path, seconds, memory, checked=False, names=((), ())):
+    """Run once with input from a file, in the input's folder.
+
+    A program that opens files by fixed names runs in a temporary folder with
+    the input under those names, so it cannot overwrite anything.
+    """
+    reads, writes = names
+    if not reads and not writes:
+        return execute_in(input_path.parent, program, input_path, seconds, memory, checked)
+    with tempfile.TemporaryDirectory(prefix='psh-') as folder:
+        folder = Path(folder)
+        for name in reads:
+            # With several names, one that is there already is other data.
+            own = input_path.with_name(name)
+            shutil.copyfile(own if len(reads) > 1 and own.is_file() else input_path, folder / name)
+        result = execute_in(folder, program, input_path, seconds, memory, checked)
+        written = [folder / name for name in writes if (folder / name).is_file()]
+        # Prefer horses.out to log.txt.
+        written.sort(key=lambda path: 'out' not in path.name.lower())
+        if written and ('out' in written[0].name.lower() or not result.output):
+            result.output = written[0].read_bytes()
+        return result
+
+
+def execute_in(folder, program, input_path, seconds, memory, checked):
     env = dict(os.environ)
+    stack = memory
     if checked:
+        # The checks need more memory than the program itself. The stack does not
+        # get it, so endless recursion is reported as such and not as memory use.
+        memory *= 2
         # Sanitizers reserve terabytes of address space, so RLIMIT_AS cannot be used.
-        env['ASAN_OPTIONS'] = f'hard_rss_limit_mb={memory // 2**20}:detect_leaks=0'
+        env['ASAN_OPTIONS'] = f'hard_rss_limit_mb={memory // 2**20}:detect_leaks=0:handle_abort=1'
         env['UBSAN_OPTIONS'] = 'print_stacktrace=1'
 
     def limit():
-        for kind, value in ((resource.RLIMIT_CORE, 0), (resource.RLIMIT_FSIZE, OUTPUT_LIMIT),
-                            (resource.RLIMIT_STACK, STACK), (resource.RLIMIT_CPU, int(seconds) + 2),
+        # For core dumps, 1 also stops the system's crash reporter, which 0 does not.
+        for kind, value in ((resource.RLIMIT_CORE, 1), (resource.RLIMIT_FSIZE, OUTPUT_LIMIT),
+                            (resource.RLIMIT_STACK, stack), (resource.RLIMIT_CPU, int(seconds) + 2),
                             *([] if checked else [(resource.RLIMIT_AS, memory)])):
-            hard = resource.getrlimit(kind)[1]
-            if hard != resource.RLIM_INFINITY:
-                value = min(value, hard)
-            resource.setrlimit(kind, (value, hard))
+            limit_to(kind, value)
 
     with open(input_path, 'rb') as stdin, tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         start = time.monotonic()
         process = subprocess.Popen([str(program.resolve())], stdin=stdin, stdout=out, stderr=err, env=env,
-                                   cwd=input_path.parent, preexec_fn=limit, start_new_session=True)
+                                   cwd=folder, preexec_fn=limit, start_new_session=True)
         timed_out = False
         try:
             code, usage, timed_out = wait(process, start + seconds)
@@ -129,7 +167,7 @@ def execute(program, input_path, seconds, memory, checked=False):
         status, detail = 'crash', f'exit code {code}'
     else:
         status, detail = 'ok', ''
-    return Result(status, detail, elapsed, usage.ru_maxrss * 1024, output, errors)
+    return Result(status, detail, elapsed, usage.ru_maxrss * 1024, output, errors, code < 0)
 
 
 def wait(process, deadline):

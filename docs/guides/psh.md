@@ -84,32 +84,49 @@ a mistake.
 ## Run a solution
 
 ```bash
-psh run              # compile main.cpp, run every input
+psh run              # compile the solution, run every input
 psh run 2.in         # only this input
+psh run fish.cpp     # another solution
 psh run -g           # find bad memory access, overflow and bad indexes
 psh run -i           # type the input yourself
-psh run a.cpp grader.cpp
 psh run -t 2 -m 256 -e 1e-6
 ```
 
 With no input files, it reads from the terminal.
 
-| Input | Expected answer |
-| --- | --- |
-| `1.in` | `1.ans`, otherwise `1.out` |
-| `in`, `in2` | `ans`, `ans2` |
-| `input.01.txt` | `output.01.txt` |
+| Input | Expected answer | Your program's latest output |
+| --- | --- | --- |
+| `1.in` | `1.ans` | `1.out` |
+| `in`, `in2` | `ans`, `ans2` | `out`, `out2` |
 
-Files named `out` or `out2` are treated as the program's own old output, not
-as answers. Without an answer file the output is only printed. Answers are
-compared word by word, ignoring spacing; `-e` also accepts numbers with a small
-absolute or relative error. For a problem with several valid answers, `WRONG`
-only means different.
+Name any other input on the command line: `psh run fish.in` uses `fish.ans`. An empty
+input is skipped unless it is the only one.
 
-- Flags are `-O2 -std=gnu++20 -Wall -Wfatal-errors`. The first run prepares
+**Answers are always `.ans`.** `psh` writes `.out` itself, but never replaces a file that
+you wrote or changed. If a downloaded sample calls its answer `1.out`, `psh` says so;
+rename it to `1.ans`.
+
+Without an answer file the output is only shown. Answers are compared word by word,
+ignoring spacing; `-e` also accepts numbers with a small absolute or relative error. For a
+problem with several valid answers, `WRONG` only means different.
+
+**What it compiles.** `solution` in `psh.toml` if set, otherwise the files that match a
+header (`fish.h` for `fish.cpp`), otherwise `main.cpp`, otherwise the only `.cpp` file. If
+none of them has a `main()`, `grader.cpp` is added.
+
+**Fixed file names.** If the source opens files by name, such as `horses.in` and
+`horses.out`, each input runs in a temporary folder under that name, and the written file is
+what is compared. Only names written directly in `freopen`, `fopen`, `ifstream` or
+`ofstream` are found.
+
+**After a crash** by a signal, that input runs again with the `-g` checks, to show the error
+and the line in your code. `psh run -g` shows the full report.
+
+- Flags are `-O2 -std=gnu++20 -Wfatal-errors`. The first run prepares
   `bits/stdc++.h` for them in `~/.cache/psh`, which takes a few seconds.
-- The limits stop a program after 10 seconds, 2 GB or 64 MB of output.
-  Times are for this machine. Memory below 32 MB is not measured.
+- The limits stop a program after 10 seconds, 1 GB or 64 MB of output. The stack may use
+  all of the memory. With `-g` the program may use twice the memory. Times are for this
+  machine. Memory below 32 MB is not measured.
 - Programs run with your own permissions: there is no sandbox yet.
 - The exit code is 0 when nothing failed, 1 when a run failed and 2 when
   nothing could be run.

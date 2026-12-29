@@ -2,30 +2,12 @@
 
 import argparse
 import getpass
-import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from . import PshError, account, folders, link, push, runner, samples
-
-SHOWN_LINES = 40
-SHOWN_CHARACTERS = 4000
-
-
-def color(text, code):
-    return f'\033[{code}m{text}\033[0m' if sys.stdout.isatty() else text
-
-
-def show(title, data):
-    text = data.decode('utf-8', 'replace').rstrip('\n')
-    lines = text[:SHOWN_CHARACTERS].split('\n')[:SHOWN_LINES]
-    cut = len('\n'.join(lines)) < len(text)
-    if title:
-        print(color(title, 2))
-    print('\n'.join(lines))
-    if cut:
-        print(color(f'... ({len(data)} bytes in total)', 2))
+from . import PshError, account, folders, link, push, report, runner, samples, sources
+from .report import color
 
 
 def ask(question, default='y'):
@@ -273,71 +255,46 @@ def command_add(args):
 
 
 def command_run(args):
-    sources, inputs = [], []
-    for name in args.files:
-        path = Path(name)
-        if not path.is_file():
-            raise PshError(f'{name} does not exist.')
-        (sources if path.suffix in ('.cpp', '.cc') else inputs).append(path)
-    if not sources:
-        sources = [Path('main.cpp')]
-        if not sources[0].is_file():
-            sources = sorted(Path().glob('*.cpp'))
-            if not sources:
-                raise PshError('There is no .cpp file here.')
-            if len(sources) > 1:
-                names = ' '.join(path.name for path in sources)
-                raise PshError(f'There is no main.cpp. Name what to compile, for example: psh run {names}')
-    if args.interactive:
-        inputs = []
-    elif not inputs:
-        inputs = samples.find_inputs(sources[0].parent)
+    paths = [Path(name) for name in args.files]
+    if missing := [str(path) for path in paths if not path.is_file()]:
+        raise PshError(f'{missing[0]} does not exist.')
+    chosen = [path for path in paths if path.suffix in ('.cpp', '.cc')]
+    named = [path for path in paths if path not in chosen]
+    files = sources.with_grader(chosen or default_sources())
 
-    program = runner.compile_solution(sources, args.check, lambda message: print(message, file=sys.stderr))
+    inputs = [] if args.interactive else named or samples.find_inputs(files[0].parent)
+    if not named and len(inputs) > 1:
+        # psh new makes an empty 1.in. Something must still run if all are empty.
+        filled = [path for path in inputs if not samples.is_empty(path)] or inputs[:1]
+        if skipped := [path.name for path in inputs if path not in filled]:
+            print(color(f'Skipped, empty: {" ".join(skipped)}', 2))
+        inputs = filled
+
+    def compile_program(checked):
+        return runner.compile_solution(files, checked, lambda message: print(message, file=sys.stderr))
+
+    program = compile_program(args.check)
     if program is None:
         return 2
     if not inputs:
         print(color('Reading from the terminal, without limits.', 2))
-        code = subprocess.run([str(program.resolve())]).returncode
-        return 0 if code == 0 else 1
+        return 0 if runner.execute_by_hand(program, args.memory * 2**20) == 0 else 1
+    return report.run_inputs(program, inputs, args, sources.fixed_names(files), lambda: compile_program(True))
 
-    passed = failed = 0
-    for path in inputs:
-        result = runner.execute(program, path, args.time, args.memory * 2**20, args.check)
-        answer = samples.answer_for(path)
-        # Linux counts psh's own memory at the moment it starts the program,
-        # so small values are not the program's.
-        megabytes = result.memory / 2**20
-        facts = f'{result.seconds * 1000:.0f} ms, ' + (f'{megabytes:.0f} MB' if megabytes >= 32 else '< 32 MB')
-        if path.stat().st_size == 0:
-            facts += ', the input is empty'
-        difference = None
-        if result.status != 'ok':
-            labels = {'time': 'TIME LIMIT', 'output': 'OUTPUT LIMIT', 'crash': 'CRASH'}
-            label, shade = f'{labels[result.status]} ({result.detail})', 31
-        elif answer is None:
-            label, shade = 'no answer file', 33
-        else:
-            difference = samples.first_difference(answer.read_text(errors='replace'),
-                                                  result.output.decode('utf-8', 'replace'), args.eps)
-            label, shade = ('WRONG', 31) if difference else ('OK', 32)
-        failed += shade == 31
-        passed += shade == 32
-        print(f'{color("== " + path.name, 1)}  {color(label, shade)}  {color(facts, 2)}')
-        if label != 'OK':
-            if difference:
-                print(difference)
-                show('expected:', answer.read_bytes())
-                show('output:', result.output)
-            elif result.output:
-                show(None, result.output)
-        if result.errors:
-            show('stderr:', result.errors)
-        if result.status == 'crash' and not args.check:
-            print(color('Try psh run -g to see where it goes wrong.', 2))
-    if passed + failed > 1:
-        print(f'{passed} OK, {failed} failed')
-    return 1 if failed else 0
+
+def default_sources():
+    here = Path()
+    try:
+        names = push.solution_names(here)
+    except push.SeveralFiles:
+        found = [name for name in push.sources(here) if Path(name).stem.lower() not in push.GRADERS]
+        raise PshError(f'There is no main.cpp, only {" ".join(found)}. '
+                       f'Name what to compile, for example: psh run {found[0]}') from None
+    if not names:
+        raise PshError('There is no .cpp file here.')
+    if missing := [name for name in names if not Path(name).is_file()]:
+        raise PshError(f'{missing[0]}, named in psh.toml, does not exist.')
+    return [Path(name) for name in names]
 
 
 def command_login(args):
@@ -419,7 +376,7 @@ def build_parser():
     run.add_argument('-g', '--check', action='store_true', help='find bad memory access, overflow and bad indexes')
     run.add_argument('-i', '--interactive', action='store_true', help='type the input yourself')
     run.add_argument('-t', '--time', type=positive(float), default=10, metavar='S', help='time limit (default: 10 s)')
-    run.add_argument('-m', '--memory', type=positive(int), default=2048, metavar='MB', help='memory limit (default: 2048 MB)')
+    run.add_argument('-m', '--memory', type=positive(int), default=1024, metavar='MB', help='memory limit (default: 1024 MB)')
     run.add_argument('-e', '--eps', type=positive(float), metavar='X', help='accept numbers this close, such as 1e-6')
     run.set_defaults(run=command_run)
 
