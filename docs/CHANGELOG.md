@@ -6,6 +6,13 @@ why, the checks run, and their limits. Current state is in the
 
 ## 2026-12-30
 
+### Time and memory limits in the settings
+
+- `time` and `memory` in `config.toml` set the default limits of `psh run`. `-t` and `-m` still
+  come first. A problem's own limits are no longer fetched, kept or used: they say little
+  about another machine, and the user wants them only as a local safeguard.
+- Checks: 141 tests pass on native Ubuntu. Not run on WSL.
+
 ### psh fetch, and psh run by problem type
 
 - Added `psh fetch`: samples, graders and the problem's type from ps-checklist, without

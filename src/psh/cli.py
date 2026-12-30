@@ -327,8 +327,9 @@ def command_run(args):
         if all(push.is_untouched(path, template) for path in files):
             print(f'{files[0]} is still the template: nothing is written yet.', file=sys.stderr)
         return 2
-    args.time = args.time or max(10, problem.get('time', 0))
-    args.memory = args.memory or max(1024, int(problem.get('memory', 0)))
+    config = folders.load_config()
+    args.time = args.time or config.get('time', 10)
+    args.memory = args.memory or int(config.get('memory', 1024)) or 1
     if not inputs:
         print(color('Reading from the terminal, without limits.', 2))
         return 0 if runner.execute_by_hand(program, args.memory * 2**20) == 0 else 1
@@ -480,8 +481,8 @@ def build_parser():
     run.add_argument('files', nargs='*', help='other sources (.cpp) or only these inputs')
     run.add_argument('-g', '--check', action='store_true', help='find bad memory access, overflow and bad indexes')
     run.add_argument('-i', '--interactive', action='store_true', help='type the input yourself')
-    run.add_argument('-t', '--time', type=positive(float), metavar='S', help='time limit (default: 10 s)')
-    run.add_argument('-m', '--memory', type=positive(int), metavar='MB', help='memory limit (default: 1024 MB)')
+    run.add_argument('-t', '--time', type=positive(float), metavar='S', help='time limit (default: 10 s, or time in config.toml)')
+    run.add_argument('-m', '--memory', type=positive(int), metavar='MB', help='memory limit (default: 1024 MB, or memory in config.toml)')
     run.add_argument('-e', '--eps', type=positive(float), metavar='X', help='how close decimals must be (default: 1e-6)')
     run.set_defaults(run=command_run)
 

@@ -55,7 +55,7 @@ def test_fetch_writes_samples_and_types(contest, signed_in, capsys):
     assert (contest / 'AA/psh.toml').read_text() == \
         f'title = "Task 1"\nproblem = "{GYM}/problem/1"\ntype = "batch"\nspecial_judge = false\n'
     assert (contest / 'BB/psh.toml').read_text() == \
-        f'title = "Task 2"\nproblem = "{GYM}/problem/2"\ntype = "batch"\nspecial_judge = true\ntolerance = 1e-09\ntime = 1.5\nmemory = 256\n'
+        f'title = "Task 2"\nproblem = "{GYM}/problem/2"\ntype = "batch"\nspecial_judge = true\ntolerance = 1e-09\n'
     assert folders.read_settings(contest / 'C1') == about(3, type='interactive')
     assert not [path for path, _, _ in signed_in.calls if path.endswith('/fetch')]
     assert cli.main(['fetch']) == 0
@@ -77,7 +77,7 @@ def test_fetch_keeps_what_is_there(contest, signed_in):
     assert not (folder / '1.ans').exists() and not (folder / '2.in').exists()
     assert folders.read_settings(folder) == about(1, type='batch')
     assert (contest / 'BB/1.in').read_text() == '7\n'
-    assert folders.read_settings(contest / 'BB') == about(4, time=1.0) | {'problem': 'https://qoj.ac/problem/4'}
+    assert folders.read_settings(contest / 'BB') == about(4) | {'problem': 'https://qoj.ac/problem/4'}
 
 
 def test_missing_samples_come_from_the_judge(contest, signed_in, monkeypatch, capsys):
@@ -95,7 +95,7 @@ def test_one_problem_without_samples_does_not_stop_the_others(contest, signed_in
     assert cli.main(['fetch']) == 1
     out = capsys.readouterr().out
     assert 'no readable samples' in out and f'{GYM}/problem/1' in out and 'crawler is offline' in out and 'C1 → C1  1 sample' in out
-    assert folders.read_settings(contest / 'AA') == about(1, time=2.0)
+    assert folders.read_settings(contest / 'AA') == about(1)
     assert folders.read_settings(contest / 'BB') == about(2)
 
 
@@ -243,13 +243,22 @@ def test_the_problems_own_tolerance(problem):
     assert run(problem, 'tolerance = 1e-3\n', '-e', '1e-9') == 1
 
 
-def test_limits_of_the_problem(problem, capfd):
-    (problem / '1.ans').write_text('3')
-    write(problem, main_cpp=SUM.replace('int a,b;', 'int a,b;for(volatile long i=0;i<200000000;i++);'))
-    assert run(problem, 'time = 0.01\n') == 0
-    assert 'OVER THE LIMIT of 0.01 s' in capfd.readouterr().out
-    assert run(problem, 'time = 9\nmemory = 2048\n') == 0
-    assert 'OVER' not in capfd.readouterr().out
+def test_default_limits_come_from_the_settings(problem, monkeypatch, capfd):
+    used = []
+    def execute(program, path, seconds, memory, *rest):
+        used.append((seconds, memory // 2**20))
+        return cli.runner.Result('ok', '', 0, 0, b'4', b'')
+    monkeypatch.setattr(cli.runner, 'execute', execute)
+    config = folders.config_dir() / 'config.toml'
+    # Limits in psh.toml, which psh fetch wrote for a day, mean nothing now.
+    assert run(problem, 'time = 1.0\nmemory = 64\n') == 0
+    config.write_text('time = 2.5\nmemory = 512\n')
+    assert run(problem, '') == 0
+    assert run(problem, '', '-t', '3', '-m', '100') == 0
+    assert used == [(10, 1024), (2.5, 512), (3, 100)]
+    config.write_text('time = "2"\n')
+    assert run(problem, '') == 2
+    assert 'time must be a positive number' in capfd.readouterr().err
 
 
 def test_interactive_problems_run_in_the_terminal(problem, monkeypatch, capfd):
@@ -273,7 +282,7 @@ def test_an_untouched_template_is_named(contest, monkeypatch, capfd):
     assert 'nothing is written yet' in capfd.readouterr().err
 
 
-@pytest.mark.parametrize('text', ['type = "x"', 'type = 1', 'special_judge = 1', 'time = "2"', 'memory = true', 'tolerance = 0'])
+@pytest.mark.parametrize('text', ['type = "x"', 'type = 1', 'special_judge = 1', 'tolerance = true', 'tolerance = "2"', 'tolerance = 0'])
 def test_wrong_settings_are_refused(tmp_path, text):
     (tmp_path / 'psh.toml').write_text(text)
     with pytest.raises(PshError, match='must be'):

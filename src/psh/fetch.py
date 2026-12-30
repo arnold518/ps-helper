@@ -82,8 +82,6 @@ def write_about(folder, title, address, info):
         'type': info.get('kind'),
         'special_judge': info.get('specialJudge'),
         'tolerance': info.get('tolerance'),
-        'time': info['timeMs'] / 1000 if 'timeMs' in info else None,
-        'memory': info.get('memoryMb'),
     }
     settings = read_settings(folder)
     # Each new line goes on top.

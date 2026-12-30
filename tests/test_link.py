@@ -389,7 +389,7 @@ def test_new_with_a_wrong_link_makes_nothing(judge, home):
 
 # --- lines that psh fetch wrote
 
-OLD = 'title = "Task 1"\nproblem = "https://codeforces.com/gym/105789/problem/1"\ntype = "batch"\ntime = 1.0\n'
+OLD = 'title = "Task 1"\nproblem = "https://codeforces.com/gym/105789/problem/1"\ntype = "batch"\ntolerance = 1e-9\n'
 
 
 def test_linking_again_does_not_mention_fetched_links(judge, home, replies, capsys):

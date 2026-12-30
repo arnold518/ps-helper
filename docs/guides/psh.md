@@ -18,6 +18,8 @@ Optional settings, in `~/.config/psh/`:
 
 - `config.toml` with `practice = "~/path/to/practice"`: where `psh new` makes
   contest folders. Without it, they go in the current folder.
+  `time = 10` and `memory = 1024`, in seconds and MB, are the limits of `psh run`. These are
+  the defaults.
 - `template.cpp`: the starting `main.cpp`. A `template.cpp` inside a contest
   folder is used first. Without either, the packaged one is used.
 
@@ -78,7 +80,7 @@ If the import has to wait, because the crawler is offline or the problems are no
 published, the link is saved. Run `psh link` again later. `psh new` with a link then makes
 `AA` to `MM`. Contests of other judges must be added on the site.
 
-Linking a folder to another contest or problem removes the title, link, type and limits of the
+Linking a folder to another contest or problem removes the title, link and type of the
 old one from the problem folders. Run `psh fetch` again. The old practice record stays; delete
 it on the site if it was a mistake.
 
@@ -89,7 +91,7 @@ problem folder only that one. `psh new` with a link runs it for you.
 
 - **Samples** become `1.in` and `1.ans`, and so on. A sample that is already there under any
   input name is not written again; only its missing answer is.
-- **About the problem:** its title, link, type and limits go in its `psh.toml`, described below.
+- **About the problem:** its title, link and type go in its `psh.toml`, described below.
   A line that is missing is not known. A line that is there already stays, so your corrections do
   too.
 - **A grader** is always `grader.cpp`, whatever its package called it. Headers keep their names.
@@ -145,8 +147,6 @@ problem = "https://codeforces.com/gym/105789/problem/G"
 type = "interactive"   # or grader, communication, output_only, batch
 special_judge = true   # several answers can be right
 tolerance = 1e-9       # like -e, for this problem
-time = 2.5             # seconds
-memory = 256           # MB
 ```
 
 | Line | Effect |
@@ -156,7 +156,6 @@ memory = 256           # MB
 | `communication` | Compiles both your files with the grader; without one, `psh` cannot run it |
 | `output_only` | Outputs are shown and saved, not compared |
 | `special_judge` | A different answer is `DIFFERENT`, not `WRONG`, and does not count as failed |
-| `time`, `memory` | Noted when a run uses more, on this machine. The program is not stopped there |
 
 Without `special_judge`, `WRONG` may still only mean different: not every problem is labelled.
 
@@ -175,8 +174,8 @@ and the line in your code. `psh run -g` shows the full report.
 
 - Flags are `-O2 -std=gnu++20 -Wfatal-errors`. The first run prepares
   `bits/stdc++.h` for them in `~/.cache/psh`, which takes a few seconds.
-- The limits stop a program after 10 seconds, 1 GB or 64 MB of output. Without `-t` and `-m`,
-  the problem's own `time` and `memory` are used if they are larger. The stack may use
+- The limits stop a program after 10 seconds, 1 GB or 64 MB of output. Set others with
+  `-t` and `-m`, or for every run in `config.toml`. A problem's own limits are not used. The stack may use
   all of the memory. With `-g` the program may use twice the memory. Times are for this
   machine. Memory below 32 MB is not measured.
 - Programs run with your own permissions: there is no sandbox yet.

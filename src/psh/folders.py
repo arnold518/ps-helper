@@ -13,12 +13,18 @@ from . import PshError
 
 KINDS = ('batch', 'grader', 'interactive', 'communication', 'output_only')
 # What psh fetch writes about a problem. Another problem makes all of it wrong.
-ABOUT = ('title', 'problem', 'type', 'special_judge', 'tolerance', 'time', 'memory')
+ABOUT = ('title', 'problem', 'type', 'special_judge', 'tolerance')
 PACKAGED_TEMPLATE = Path(__file__).with_name('template.cpp')
 
 
 def config_dir():
     return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'psh'
+
+
+def check_number(path, settings, key):
+    value = settings.get(key, 1)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 10**6:
+        raise PshError(f'{path}: {key} must be a positive number')
 
 
 def load_config():
@@ -32,6 +38,8 @@ def load_config():
     practice = config.get('practice')
     if practice is not None and not isinstance(practice, str):
         raise PshError(f'{path}: practice must be a folder path in quotes')
+    for key in ('time', 'memory'):
+        check_number(path, config, key)
     return config
 
 
@@ -53,10 +61,7 @@ def read_settings(folder):
         raise PshError(f'{path}: type must be one of {", ".join(KINDS)}')
     if not isinstance(settings.get('special_judge', False), bool):
         raise PshError(f'{path}: special_judge must be true or false')
-    for key in ('tolerance', 'time', 'memory'):
-        value = settings.get(key, 1)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 10**7:
-            raise PshError(f'{path}: {key} must be a positive number')
+    check_number(path, settings, 'tolerance')
     return settings
 
 

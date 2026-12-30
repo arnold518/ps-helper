@@ -595,4 +595,22 @@ Checks: 141 psh tests, 334 Python tests and all Node tests of ps-checklist pass 
 Not done: WSL, and the new QOJ, oj.uz and DOJ readers online, which need `git pull` and a restart of
 the crawler on the old computer.
 
+## 2026-12-30 — No limits per problem
+
+This replaces the time and memory limits in the sections above. The user decided that limits are
+only for running locally. `time` and `memory` in `~/.config/psh/config.toml` are now the defaults,
+10 seconds and 1024 MB without them, and `-t` and `-m` set them for one run. `psh fetch` does not
+write them, `psh run` ignores them in `psh.toml`, and the note about a run over the limit is gone.
+The lines were removed from the nine files of the 2301 folder.
+
+In ps-checklist, the API and the upload script no longer store them, and migration
+`20261230010000` removes them. It must follow the API. It ran on the local database only.
+
+Checks: 141 psh tests, 334 Python tests and the Worker tests pass on native Ubuntu. Online still has
+the limits until the next release; `psh` ignores them.
+
+Released the same day with the user's approval: backup `20261230T082306Z`, API version `0578253f`,
+then the migration. Online has 5,816 types and no limits, and samples and graders are unchanged.
+`psh fetch` with the user's account still works.
+
 [Topic records](README.md)

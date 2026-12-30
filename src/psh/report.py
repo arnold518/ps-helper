@@ -51,10 +51,6 @@ def run_inputs(program, inputs, args, names, compile_checked, problem=None):
         # so small values are not the program's.
         megabytes = result.memory / 2**20
         facts = f'{result.seconds * 1000:.0f} ms, ' + (f'{megabytes:.0f} MB' if megabytes >= 32 else '< 32 MB')
-        over = [f'{limit:g} {unit}' for used, limit, unit in ((result.seconds, problem.get('time'), 's'),
-                (megabytes, problem.get('memory'), 'MB')) if limit and used > limit]
-        if over and result.status == 'ok':
-            facts += f', OVER THE LIMIT of {" and ".join(over)}'
         if samples.is_empty(path):
             facts += ', the input is empty'
         # Several outputs of an output-only problem are right, and get different scores.
