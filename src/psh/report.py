@@ -33,13 +33,15 @@ def heading(name, label, shade, facts):
     print(f'{color("──", 2)} {color(name, 1)}  {color(label, shade)}  {color(f"{facts} {fill}", 2)}')
 
 
-def run_inputs(program, inputs, args, names, compile_checked):
-    """Return 1 if any input failed, otherwise 0."""
+def run_inputs(program, inputs, args, names, compile_checked, problem=None):
+    """Return 1 if any input failed, otherwise 0. problem is what psh.toml says about the problem."""
+    problem = problem or {}
+    eps = args.eps or problem.get('tolerance')
     memory = args.memory * 2**20
     if names[0] or names[1]:
         opened = ' '.join(dict.fromkeys([*names[0], *names[1]]))
         print(color(f'The program opens {opened}, so each input runs in a temporary folder.', 2))
-    passed, failed, unknown, unsaved = [], [], [], []
+    passed, failed, unknown, different, unsaved = [], [], [], [], []
     checked = None
     for path in inputs:
         result = runner.execute(program, path, args.time, memory, args.check, names)
@@ -49,19 +51,30 @@ def run_inputs(program, inputs, args, names, compile_checked):
         # so small values are not the program's.
         megabytes = result.memory / 2**20
         facts = f'{result.seconds * 1000:.0f} ms, ' + (f'{megabytes:.0f} MB' if megabytes >= 32 else '< 32 MB')
+        over = [f'{limit:g} {unit}' for used, limit, unit in ((result.seconds, problem.get('time'), 's'),
+                (megabytes, problem.get('memory'), 'MB')) if limit and used > limit]
+        if over and result.status == 'ok':
+            facts += f', OVER THE LIMIT of {" and ".join(over)}'
         if samples.is_empty(path):
             facts += ', the input is empty'
-        answer = samples.answer_for(path)
+        # Several outputs of an output-only problem are right, and get different scores.
+        answer = samples.answer_for(path) if problem.get('type') != 'output_only' else None
         difference = None
         if result.status != 'ok':
             labels = {'time': 'TIME LIMIT', 'output': 'OUTPUT LIMIT', 'crash': 'CRASH'}
             label, shade, group = f'{labels[result.status]} ({result.detail})', 31, failed
         elif answer is None:
-            label, shade, group = 'no answer file', 33, unknown
+            label = 'not compared' if problem.get('type') == 'output_only' else 'no answer file'
+            shade, group = 33, unknown
         else:
             difference = samples.first_difference(answer.read_text(errors='replace'),
-                                                  result.output.decode('utf-8', 'replace'), args.eps)
-            label, shade, group = ('WRONG', 31, failed) if difference else ('OK', 32, passed)
+                                                  result.output.decode('utf-8', 'replace'), eps)
+            if not difference:
+                label, shade, group = 'OK', 32, passed
+            elif problem.get('special_judge'):
+                label, shade, group = 'DIFFERENT, maybe also right', 33, different
+            else:
+                label, shade, group = 'WRONG', 31, failed
         group.append(path.name)
         heading(path.name, label, shade, facts)
         if group is not passed:
@@ -82,8 +95,8 @@ def run_inputs(program, inputs, args, names, compile_checked):
     if len(inputs) > 1:
         parts = [f'{len(passed)} OK']
         parts += [f'{len(group)} {word}: {" ".join(group)}' for group, word in
-                  ((failed, 'failed'), (unknown, 'without an answer')) if group]
-        print(color(', '.join(parts), 31 if failed else 33 if unknown else 32))
+                  ((failed, 'failed'), (different, 'different'), (unknown, 'not compared' if problem.get('type') == 'output_only' else 'without an answer')) if group]
+        print(color(', '.join(parts), 31 if failed else 33 if unknown or different else 32))
     if unsaved:
         print(color(f'Not saved, because psh did not write the file there: {" ".join(unsaved)}. '
                     'If it is an expected answer, rename it to .ans, or ans for out.', 2))

@@ -1,5 +1,6 @@
 """Contest folders, YYYYMMDD/AA/main.cpp, and their psh.toml files."""
 
+import json
 import os
 import re
 import string
@@ -10,6 +11,9 @@ from pathlib import Path
 
 from . import PshError
 
+KINDS = ('batch', 'grader', 'interactive', 'communication', 'output_only')
+# What psh fetch writes about a problem. Another problem makes all of it wrong.
+ABOUT = ('title', 'problem', 'type', 'special_judge', 'tolerance', 'time', 'memory')
 PACKAGED_TEMPLATE = Path(__file__).with_name('template.cpp')
 
 
@@ -39,33 +43,52 @@ def read_settings(folder):
         return {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise PshError(f'{path}: {error}') from None
-    for key in ('contest', 'problem'):
+    for key, form in (('contest', 'a link'), ('problem', 'a link'), ('title', 'text')):
         if not isinstance(settings.get(key, ''), str):
-            raise PshError(f'{path}: {key} must be a link in quotes')
+            raise PshError(f'{path}: {key} must be {form} in quotes')
     names = settings.get('solution', [])
     if not isinstance(names, list) or not all(isinstance(name, str) and Path(name).name == name for name in names):
         raise PshError(f'{path}: solution must be a list of file names, such as ["fish.cpp"]')
+    if settings.get('type', 'batch') not in KINDS:
+        raise PshError(f'{path}: type must be one of {", ".join(KINDS)}')
+    if not isinstance(settings.get('special_judge', False), bool):
+        raise PshError(f'{path}: special_judge must be true or false')
+    for key in ('tolerance', 'time', 'memory'):
+        value = settings.get(key, 1)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 10**7:
+            raise PshError(f'{path}: {key} must be a positive number')
     return settings
 
 
 def write_setting(folder, key, value):
-    """Set one line of psh.toml and keep the rest as it is."""
+    """Set one line of psh.toml, or remove it for None, and keep the rest as it is."""
     path = folder / 'psh.toml'
     expected = {**read_settings(folder), key: value}
+    if value is None:
+        del expected[key]
     text = path.read_text() if path.exists() else ''
-    line = f'{key} = "{value}"'
-    changed, count = re.subn(rf'(?m)^[ \t]*{key}[ \t]*=.*$', lambda match: line, text, count=1)
+    # JSON writes text, numbers and true as TOML does.
+    line = '' if value is None else f'{key} = {json.dumps(value, ensure_ascii=False)}\n'
+    changed, count = re.subn(rf'(?m)^[ \t]*{key}[ \t]*=.*(\n|\Z)', lambda match: line, text, count=1)
     if not count:
-        changed = f'{line}\n{text}'
+        changed = line + text
     try:
         correct = tomllib.loads(changed) == expected
     except tomllib.TOMLDecodeError:
         correct = False
     if not correct:
-        raise PshError(f'{path} could not be changed safely. Write this line in it: {line}')
+        raise PshError(f'{path} could not be changed safely. '
+                       + (f'Write this line in it: {line.strip()}' if line else f'Remove its line for {key}.'))
     temporary = folder / '.psh.toml.new'
     temporary.write_text(changed)
     os.replace(temporary, path)
+
+
+def forget_problem(folder):
+    """Remove what psh.toml says about a problem that this folder no longer is."""
+    for key in ABOUT:
+        if key in read_settings(folder):
+            write_setting(folder, key, None)
 
 
 def folder_name(label):

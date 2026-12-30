@@ -5,6 +5,7 @@ from pathlib import Path
 
 # Strings are matched first, so that // inside one does not start a comment.
 TOKENS = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.S)
+INCLUDED = re.compile(r'#[ \t]*include[ \t]*"([\w-]+)\.h"')
 OPENED = (
     re.compile(r'\b(?:freopen|fopen)\s*\(\s*"([^"\\/]+)"\s*,\s*"([rwa])'),
     re.compile(r'\b(ifstream|ofstream)\s*\w*\s*[({]\s*"([^"\\/]+)"'),
@@ -23,12 +24,15 @@ def has_main(path):
 
 
 def with_grader(paths):
-    """Add the grader.cpp beside the solution if the solution has no main()."""
-    grader = paths[0].parent / 'grader.cpp'
-    if grader.is_file() and grader.resolve() not in [path.resolve() for path in paths] \
-            and not any(has_main(path) for path in paths):
-        return [*paths, grader]
-    return paths
+    """Add what a solution needs beside it: a grader if it has no main(), or an old library."""
+    folder, given = paths[0].parent, [path.resolve() for path in paths]
+    if not any(has_main(path) for path in paths):
+        added = [folder / 'grader.cpp', folder / 'stub.cpp']
+    else:
+        # A solution that includes "libmean.h" needs libmean.c.
+        added = [folder / (name + suffix) for path in paths for name in INCLUDED.findall(code(path)) for suffix in ('.c', '.cpp')]
+    added = [path for path in dict.fromkeys(added) if path.is_file() and path.resolve() not in given]
+    return [*paths, *added]
 
 
 def fixed_names(paths):

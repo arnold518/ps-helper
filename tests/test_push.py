@@ -17,6 +17,8 @@ class Site:
     def __init__(self):
         self.calls, self.saved, self.refresh, self.access = [], {}, 'r1', 'a1'
         self.reject = {}
+        # What /problem/testing has, and the replies of its judge route, by problem.
+        self.testing, self.judged = {}, {}
         self.state = {'practiceRecords': [{'id': 'old', 'contestId': 'c1', 'date': '2025-01-01'},
                                           {'id': 'day', 'contestId': 'c1', 'date': '2026-12-27'}],
                       'catalog': {'contests': [{'id': 'c1', 'title': 'Latin America', 'problems': [
@@ -67,6 +69,11 @@ class Site:
             return 401, {'ok': False, 'error': {'message': 'Sign in again.'}}
         if path == '/api/user/state':
             return 200, {'ok': True, 'data': self.state}
+        if path == '/api/problem/testing':
+            return 200, {'ok': True, 'data': {key: self.testing[key] for key in body['problemIds'] if key in self.testing}}
+        if path == '/api/problem/testing/fetch':
+            missing = 404, {'ok': False, 'error': {'message': 'The judge page has no readable samples.'}}
+            return self.judged.get(body['problemId'], [missing]).pop(0)
         if body['problemId'] in self.reject:
             status = self.reject[body['problemId']]
             return status, {'ok': False, 'error': {'message': f'refused {status}'}}

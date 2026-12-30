@@ -100,4 +100,11 @@ Adds to the previous section, whose 283 practice records are not hand-entered.
 - Another machine runs the public site's crawler: the API reported it online at
   18:33 KST and it does not run here.
 
+## 2026-12-29 — A new practice folder
+
+The user made `/srv/workspace/ps` for new contests and moved the partial copy,
+`/srv/workspace/practice`, to the trash. On native Ubuntu, `~/.config/psh/config.toml` now
+names the new folder, and `psh new` was checked with it. WSL needs its own settings file.
+The later import of old solutions therefore needs the original on the old computer.
+
 [Topic records](README.md)

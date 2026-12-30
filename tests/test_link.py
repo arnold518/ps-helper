@@ -136,12 +136,20 @@ def test_a_setting_keeps_the_rest_of_the_file(tmp_path):
     assert not list(tmp_path.glob('.psh*'))
 
 
-@pytest.mark.parametrize('text, value', [('[x]\nproblem = "y"\n', 'z'), ('', 'a"b'), ('problem = """\nq"""\n', 'z')])
+@pytest.mark.parametrize('text, value', [('[x]\nproblem = "y"\n', 'z'), ('problem = """\nq"""\n', 'z')])
 def test_a_file_that_cannot_be_changed_safely_is_left_alone(tmp_path, text, value):
     (tmp_path / 'psh.toml').write_text(text)
     with pytest.raises(PshError, match='safely'):
         folders.write_setting(tmp_path, 'problem', value)
     assert (tmp_path / 'psh.toml').read_text() == text
+
+
+def test_a_setting_can_be_removed(tmp_path):
+    path = tmp_path / 'psh.toml'
+    path.write_text('title = "a"\n# mine\ntype = "batch"\ntime = 1.0')
+    folders.write_setting(tmp_path, 'type', None)
+    folders.write_setting(tmp_path, 'time', None)
+    assert path.read_text() == 'title = "a"\n# mine\n'
 
 
 # --- psh link, contests
@@ -377,3 +385,38 @@ def test_new_with_a_wrong_link_makes_nothing(judge, home):
     for words in ([NEW], [NEW + '/problem/A'], ['https://example.com/x'], [NEW, 'A']):
         assert cli.main(['new', *words]) == 2
     assert sorted(home.parent.iterdir()) == before
+
+
+# --- lines that psh fetch wrote
+
+OLD = 'title = "Task 1"\nproblem = "https://codeforces.com/gym/105789/problem/1"\ntype = "batch"\ntime = 1.0\n'
+
+
+def test_linking_again_does_not_mention_fetched_links(judge, home, replies, capsys):
+    write(home / 'AA', main_cpp='a', psh_toml=OLD)
+    write(home / 'BB', main_cpp='b', psh_toml='problem = "https://qoj.ac/problem/4"\n')
+    replies[:] = ['y']
+    assert cli.main(['link', GYM]) == 0
+    out = capsys.readouterr().out
+    assert 'AA  A  Task 1' in out and 'BB  has its own link: Task 4' in out
+
+
+def test_another_contest_forgets_the_old_problems(judge, home, replies, capsys):
+    folders.write_setting(home, 'contest', GYM)
+    write(home / 'AA', main_cpp='a', psh_toml='solution = ["a.cpp"]\n' + OLD)
+    write(home / 'BB', main_cpp='b', psh_toml='problem = "https://qoj.ac/problem/4"\n')
+    replies[:] = ['y']
+    assert cli.main(['link', NEW]) == 0
+    assert 'old problems: AA.' in capsys.readouterr().out
+    assert folders.read_settings(home / 'AA') == {'solution': ['a.cpp']}
+    # A link to a problem outside the old contest is the user's own.
+    assert folders.read_settings(home / 'BB') == {'problem': 'https://qoj.ac/problem/4'}
+    assert folders.read_settings(home)['contest'] == NEW
+
+
+def test_another_problem_forgets_the_old_one(judge, home, replies, monkeypatch):
+    write(home / 'AA', main_cpp='a', psh_toml=OLD)
+    monkeypatch.chdir(home / 'AA')
+    replies[:] = ['y']
+    assert cli.main(['link', 'https://qoj.ac/problem/4']) == 0
+    assert folders.read_settings(home / 'AA') == {'problem': f'{GYM}/problem/4'}

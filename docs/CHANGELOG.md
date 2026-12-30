@@ -4,6 +4,30 @@ Meaningful completed changes, newest first. Each entry says what changed and
 why, the checks run, and their limits. Current state is in the
 [status](STATUS.md).
 
+## 2026-12-30
+
+### psh fetch, and psh run by problem type
+
+- Added `psh fetch`: samples, graders and the problem's type from ps-checklist, without
+  changing any file that has content. `psh new LINK` runs it. The title, link, type and limits
+  go in the problem's `psh.toml`.
+- `psh run` follows `type`, `special_judge`, `tolerance`, `time` and `memory` in `psh.toml`,
+  adds `stub.cpp` and old C libraries, names what it compiles when there are several files,
+  and says when the template is untouched.
+- Graders and samples get fixed names, and `solution` in `psh.toml` names the files to write.
+- `psh link` to another contest or problem removes what `psh.toml` said about the old one.
+- Checks: 141 tests pass on native Ubuntu. Eleven real contests worked with a local copy of
+  ps-checklist and its crawler, and one with the online release. Not run on WSL.
+
+### psh run: decimals compared by value
+
+- An answer with a decimal point or exponent now accepts an absolute or relative error of
+  1e-6 without `-e`, which sets another limit. The user expected this from the checker.
+- **Fixed:** `-e` accepted different large whole numbers, such as 10000000 and 10000001.
+  Whole numbers must now be equal, even with `-e`.
+- Checks: 111 tests pass on native Ubuntu, and A to G of a real contest still match their
+  official samples. Not run on WSL.
+
 ## 2026-12-29
 
 ### psh run: graders, crash checks and clearer output

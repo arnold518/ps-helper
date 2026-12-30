@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-29.
+Updated: 2026-12-30.
 
 This is the living project-wide view. Rewrite it when the implementation or
 work state changes. Keep dated decisions and validation results in
@@ -16,8 +16,9 @@ work state changes. Keep dated decisions and validation results in
 - `psh new`, `add` and `run` ([guide](guides/psh.md)). The present `run`, with graders,
   fixed file names and crash checks, was tested on native Ubuntu only.
 - `psh login` and `push`, which save code to the online ps-checklist.
+- `psh fetch`, which gets samples, graders and problem details from it.
 - `psh link` and `psh new LINK`, which connect folders to ps-checklist and import missing
-  contests. The import has not been run with a signed-in account.
+  contests. The import was run with a local account, not yet online.
 
 ## In progress
 
@@ -29,13 +30,13 @@ The user chose to start with psh. The two pages wait for their agreement.
   in ps-checklist, and the attempt record all parts share.
 - [Editor page](records/2026-12-28-editor-page-plan.md): online C++ IDE with a
   terminal, running code on the user's machine.
-- [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next: samples
-  from the database the user is preparing, then Polygon-style stress tests.
-- [psh link](records/2026-12-28-psh-link-plan.md): built. Next in the same record is
-  `psh fetch`, for samples and graders, which needs storage in ps-checklist.
+- [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next:
+  Polygon-style stress tests.
+- [psh link and fetch](records/2026-12-28-psh-link-plan.md): both work online. The crawler on the
+  old computer still needs `git pull` and a restart, for samples from QOJ, oj.uz and DOJ.
 - [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
   code storage, repeated practice, and notes and solutions on the site are online.
-  To do: moving the crawler. Sample storage comes later.
+  So are samples, problem types and graders. To do: moving the crawler.
 - [Moving to another computer](records/2026-12-29-moving-computers.md): what Git
   does not carry, and where the work stands. Start here on the new computer.
 
@@ -44,8 +45,9 @@ The user chose to start with psh. The two pages wait for their agreement.
 - The old computer's ps-checklist database refuses new migrations, because its
   history lists three that are not in the repository.
 - The online ps-checklist database has the user's records; the user checked the
-  old computer for anything more. The new practice folder is a partial copy without
-  file times, which matters only for importing old solutions
+  old computer for anything more. New contests go in `/srv/workspace/ps`. The partial
+  copy of the old practice folder was put in the trash; importing old solutions needs the
+  original on the old computer
   ([record](records/2026-12-29-moving-computers.md)).
 - The sample file names inside a real World Finals package are unverified.
 - The shared conversation about the training process could not be read.

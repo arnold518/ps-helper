@@ -8,6 +8,9 @@ import tempfile
 
 INPUT = re.compile(r'in\d*|\d+\.in')
 MARK = 'user.psh.sha256'
+WHOLE = re.compile(r'[+-]?[0-9]+')
+NUMBER = re.compile(r'[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?')
+EPS = 1e-6
 
 
 def natural(name):
@@ -51,7 +54,7 @@ def save_output(path, output):
         with os.fdopen(handle, 'wb') as file:
             file.write(output)
         os.chmod(temporary, 0o644)
-        os.setxattr(temporary, MARK, checksum(output))
+        mark(temporary, output)
         os.replace(temporary, target)
     except BaseException as error:
         os.unlink(temporary)
@@ -65,7 +68,13 @@ def checksum(data):
     return hashlib.sha256(data).hexdigest().encode()
 
 
+def mark(path, data):
+    """Note that psh wrote this file."""
+    os.setxattr(path, MARK, checksum(data))
+
+
 def is_ours(path):
+    """Whether psh wrote this file and nothing changed it since."""
     try:
         return os.getxattr(path, MARK) == checksum(path.read_bytes())
     except OSError:
@@ -73,15 +82,18 @@ def is_ours(path):
 
 
 def same_token(expected, actual, eps):
+    """Compare two words. Decimals may differ a little, but whole numbers never.
+
+    With eps, a decimal is also accepted for a whole number: 3.0000001 for 3.
+    """
     if expected == actual:
         return True
-    if eps is None:
+    if not (NUMBER.fullmatch(expected) and NUMBER.fullmatch(actual)):
         return False
-    try:
-        a, b = float(expected), float(actual)
-    except ValueError:
+    if WHOLE.fullmatch(expected) and (eps is None or WHOLE.fullmatch(actual)):
         return False
-    return math.isfinite(a) and math.isfinite(b) and abs(a - b) <= eps * max(1.0, abs(a))
+    a, b = float(expected), float(actual)
+    return math.isfinite(a) and math.isfinite(b) and abs(a - b) <= (eps or EPS) * max(1.0, abs(a))
 
 
 def first_difference(expected, actual, eps=None):
@@ -90,7 +102,8 @@ def first_difference(expected, actual, eps=None):
     got = [(token, number) for number, line in enumerate(actual.splitlines(), 1) for token in line.split()]
     for (a, _), (b, line) in zip(want, got):
         if not same_token(a, b, eps):
-            return f'output line {line}: expected {shorten(a)}, got {shorten(b)}'
+            hint = ' (psh run -e 1e-6 accepts this)' if eps is None and same_token(a, b, EPS) else ''
+            return f'output line {line}: expected {shorten(a)}, got {shorten(b)}{hint}'
     if len(got) < len(want):
         token, line = want[len(got)]
         return f'output ends early: answer line {line} has {shorten(token)}'

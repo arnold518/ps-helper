@@ -1,7 +1,7 @@
 # Using psh
 
 `psh` sets up contest folders and runs solutions against their inputs. It
-needs Python 3.11 or newer, `uv` and `g++`. Only `login`, `link`, `push`
+needs Python 3.11 or newer, `uv` and `g++`. Only `login`, `link`, `fetch`, `push`
 and `new` with a link use the network.
 
 ## Install
@@ -27,7 +27,7 @@ Optional settings, in `~/.config/psh/`:
 psh new 13           # today's folder with AA to MM
 psh new A B C1 C2    # AA BB C1 C2
 psh new 8 -n mock-3  # another folder name
-psh new https://codeforces.com/gym/105789   # its problems, already linked
+psh new https://codeforces.com/gym/105789   # its problems, linked, with samples
 ```
 
 Each problem folder gets `main.cpp` and an empty `1.in`. `psh new` always starts
@@ -78,8 +78,30 @@ If the import has to wait, because the crawler is offline or the problems are no
 published, the link is saved. Run `psh link` again later. `psh new` with a link then makes
 `AA` to `MM`. Contests of other judges must be added on the site.
 
-Linking to another contest keeps the old practice record. Delete it on the site if it was
-a mistake.
+Linking a folder to another contest or problem removes the title, link, type and limits of the
+old one from the problem folders. Run `psh fetch` again. The old practice record stays; delete
+it on the site if it was a mistake.
+
+## Get samples, graders and problem types
+
+`psh fetch` needs a linked folder. In the contest folder it handles every problem, and in a
+problem folder only that one. `psh new` with a link runs it for you.
+
+- **Samples** become `1.in` and `1.ans`, and so on. A sample that is already there under any
+  input name is not written again; only its missing answer is.
+- **About the problem:** its title, link, type and limits go in its `psh.toml`, described below.
+  A line that is missing is not known. A line that is there already stays, so your corrections do
+  too.
+- **A grader** is always `grader.cpp`, whatever its package called it. Headers keep their names.
+  Its example solution, such as `fish.cpp`, is written only if you have not started. Write your
+  solution in that file; `psh push` skips it until you change it. A problem with two programs has
+  two such files. `solution` in `psh.toml` names them.
+- **A library** of an old problem, such as `libmean.c`, is for your own `main.cpp`.
+
+No file with anything in it is ever changed. The data comes from ps-checklist. If it has no
+samples, it reads the problem's judge pages, which needs the crawler to be online: Codeforces,
+AtCoder, QOJ, oj.uz and DOJ, but not BOJ. PDF statements are not read. Otherwise `psh` shows the reason and a link. The exit code is 1 if any problem has
+nothing to test with.
 
 ## Run a solution
 
@@ -106,13 +128,42 @@ input is skipped unless it is the only one.
 you wrote or changed. If a downloaded sample calls its answer `1.out`, `psh` says so;
 rename it to `1.ans`.
 
-Without an answer file the output is only shown. Answers are compared word by word,
-ignoring spacing; `-e` also accepts numbers with a small absolute or relative error. For a
-problem with several valid answers, `WRONG` only means different.
+Without an answer file the output is only shown. Answers are compared word by word, so extra
+spaces and blank lines do not matter, but upper and lower case do:
+
+- **Decimals** may differ by 1e-6, absolute or relative: `0.5` accepts `0.500000`. Use
+  `-e 1e-9` for another limit. Whether you printed enough digits is not checked otherwise.
+- **Whole numbers** must be equal. If the answer is `3` and you print `3.000`, `psh` says
+  `WRONG`, and that `-e 1e-6` accepts it.
+
+**The type of the problem.** `psh run` follows these lines in the problem's `psh.toml`. `psh
+fetch` writes the ones it knows, and you can add or change them:
+
+```toml
+title = "Guess the Number"
+problem = "https://codeforces.com/gym/105789/problem/G"
+type = "interactive"   # or grader, communication, output_only, batch
+special_judge = true   # several answers can be right
+tolerance = 1e-9       # like -e, for this problem
+time = 2.5             # seconds
+memory = 256           # MB
+```
+
+| Line | Effect |
+| --- | --- |
+| `interactive` | You play the judge in the terminal, unless there is a grader or you name an input |
+| `grader` | Stops with an explanation if the grader is missing |
+| `communication` | Compiles both your files with the grader; without one, `psh` cannot run it |
+| `output_only` | Outputs are shown and saved, not compared |
+| `special_judge` | A different answer is `DIFFERENT`, not `WRONG`, and does not count as failed |
+| `time`, `memory` | Noted when a run uses more, on this machine. The program is not stopped there |
+
+Without `special_judge`, `WRONG` may still only mean different: not every problem is labelled.
 
 **What it compiles.** `solution` in `psh.toml` if set, otherwise the files that match a
 header (`fish.h` for `fish.cpp`), otherwise `main.cpp`, otherwise the only `.cpp` file. If
-none of them has a `main()`, `grader.cpp` is added.
+none of them has a `main()`, `grader.cpp` or `stub.cpp` is added. A solution that includes
+`"libmean.h"` also gets `libmean.c` or `libmean.cpp`.
 
 **Fixed file names.** If the source opens files by name, such as `horses.in` and
 `horses.out`, each input runs in a temporary folder under that name, and the written file is
@@ -124,7 +175,8 @@ and the line in your code. `psh run -g` shows the full report.
 
 - Flags are `-O2 -std=gnu++20 -Wfatal-errors`. The first run prepares
   `bits/stdc++.h` for them in `~/.cache/psh`, which takes a few seconds.
-- The limits stop a program after 10 seconds, 1 GB or 64 MB of output. The stack may use
+- The limits stop a program after 10 seconds, 1 GB or 64 MB of output. Without `-t` and `-m`,
+  the problem's own `time` and `memory` are used if they are larger. The stack may use
   all of the memory. With `-g` the program may use twice the memory. Times are for this
   machine. Memory below 32 MB is not measured.
 - Programs run with your own permissions: there is no sandbox yet.
@@ -152,17 +204,17 @@ contest = "https://codeforces.com/gym/105789"
 ```
 
 In the contest folder it saves every problem, and in a problem folder only that
-one. Folder `AA` is problem A and `C1` is C1. A `psh.toml` in a problem folder is
-for the exceptions:
+one. Without `problem` in its own `psh.toml`, folder `AA` is problem A and `C1` is C1. These
+lines in a problem folder come first:
 
 ```toml
-problem = "https://qoj.ac/problem/8674"    # no contest, or another folder name
+problem = "https://qoj.ac/problem/8674"    # psh fetch writes this too
 solution = ["Alice.cpp", "Bob.cpp"]        # which files to save
 ```
 
 Without `solution`, it saves the files that match a header (`fish.h` for
 `fish.cpp`), otherwise `main.cpp`, otherwise the only `.cpp` file. Graders, inputs
-and outputs are never sent, and an unchanged template is skipped. Changed code
+and outputs are never sent, and an unchanged template or example solution is skipped. Changed code
 becomes a new version. If the contest folder has a date, the version is attached
 to that contest's practice record within a day of it.
 

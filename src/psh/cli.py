@@ -6,7 +6,7 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from . import PshError, account, folders, link, push, report, runner, samples, sources
+from . import PshError, account, fetch, folders, link, push, report, runner, samples, sources
 from .report import color
 
 
@@ -91,6 +91,11 @@ def new_linked(target, name):
             print(f'Practice record: {record["date"]}')
         except PshError as error:
             reason = error
+        try:
+            fetch_problems(state, contest, sorted(folder / name for name in names), folders.find_template(folder))
+        except PshError as error:
+            print(color(f'No samples: {error}', 33))
+            print('Later, run psh fetch in the folder.')
     if reason:
         print(color(f'Not linked yet: {reason}', 33))
         print('Its link is saved. Later, run psh link in the folder to finish.')
@@ -118,13 +123,34 @@ def command_link(args):
     return link_contest(folders.current_contest(), text)
 
 
-def keep_link(folder, kind, target, reason):
+def forget_contest(folder, old, new, state):
+    """Before linking to another contest, forget which problems of the old one the folders were."""
+    if not old or link.link_key(old, 'contest') == link.link_key(new, 'contest'):
+        return
+    contest = link.lookup(state['catalog']['contests'], old, 'contest')
+    members = {member['problemId'] for member in (contest or {}).get('problems') or []}
+    changed = []
+    for path in sorted(path for path in folder.iterdir() if path.is_dir()):
+        if address := folders.read_settings(path).get('problem'):
+            problem = link.lookup(state['catalog']['problems'], address, 'problem')
+            if problem and problem['id'] in members:
+                folders.forget_problem(path)
+                changed.append(path.name)
+    if changed:
+        print(f'Removed what psh.toml said about the old problems: {" ".join(changed)}. Run psh fetch for the new ones.')
+
+
+def keep_link(folder, kind, target, reason, state):
     """Save a link that ps-checklist cannot resolve yet."""
     old = folders.read_settings(folder).get(kind)
     new = link.address(target, kind)
     print(color(f'Not linked yet: {reason}', 33))
     if old and link.link_key(old, kind) != link.link_key(new, kind) and not ask(f'Replace the link {old}?', 'n'):
         return 1
+    if kind == 'contest':
+        forget_contest(folder, old, new, state)
+    elif old and link.link_key(old, kind) != link.link_key(new, kind):
+        folders.forget_problem(folder)
     folders.write_setting(folder, kind, new)
     print(f'Its link is saved in {folder / "psh.toml"}.')
     print('Later, run psh link again to finish.' if kind == 'contest' else 'psh push will work once it is there.')
@@ -138,7 +164,7 @@ def link_problem(folder, target):
     try:
         problem = link.problem_for(state, target, is_same)
     except link.NotYet as error:
-        return keep_link(folder, 'problem', target, error)
+        return keep_link(folder, 'problem', target, error, state)
     print(f'  {folder.name}  {problem["title"]}')
     if old and link.matches(problem, old, 'problem'):
         print('Already linked.')
@@ -146,6 +172,8 @@ def link_problem(folder, target):
     if not (ask(f'Replace the link {old}?', 'n') if old else ask('Link?')):
         print('Nothing was linked.')
         return 1
+    if old:
+        folders.forget_problem(folder)
     folders.write_setting(folder, 'problem', link.link_of(problem, problems, 'problem'))
     print(color('Linked.', 32))
     return 0
@@ -171,14 +199,18 @@ def find_contest(state, folder, text):
     return choose(found, [dates[contest['id']] for contest in found])
 
 
-def show_folders(folder, contest, titles):
+def show_folders(folder, contest, problems):
     """Print which problem each folder is."""
     members = {folders.folder_name(str(member['index'])).upper(): member for member in contest['problems'] or []}
+    titles = {problem['id']: problem['title'] for problem in problems}
     seen = set()
     for path in sorted(path for path in folder.iterdir() if path.is_dir() and not path.name.startswith('.')):
         member = members.get(path.name.upper())
-        if 'problem' in folders.read_settings(path):
-            print(f'  {path.name}  has its own link')
+        # psh fetch writes the link of the same problem, which needs no mention.
+        own = folders.read_settings(path).get('problem')
+        found = link.lookup(problems, own, 'problem') if own else None
+        if own and not (member and found and found['id'] == member['problemId']):
+            print(f'  {path.name}  has its own link' + (f': {found["title"]}' if found else ''))
         elif member:
             print(f'  {path.name}  {member["index"]}  {titles.get(member["problemId"], "")}')
         else:
@@ -197,7 +229,7 @@ def link_contest(folder, text):
         try:
             contest = link.contest_for(state, target, is_same)
         except link.NotYet as error:
-            return keep_link(folder, 'contest', target, error)
+            return keep_link(folder, 'contest', target, error, state)
     else:
         contest = find_contest(state, folder, text)
         if contest is None:
@@ -205,7 +237,7 @@ def link_contest(folder, text):
             return 1
     print(f'{color(contest["title"], 1)} ({len(contest["problems"] or [])} problems)')
     print(f'Folder: {folder}')
-    show_folders(folder, contest, {problem['id']: problem['title'] for problem in state['catalog']['problems']})
+    show_folders(folder, contest, state['catalog']['problems'])
 
     same = bool(old) and link.matches(contest, old, 'contest')
     day = folder_day(folder)
@@ -224,7 +256,10 @@ def link_contest(folder, text):
         return 1
     if record is None:
         create_practice(contest, day)
-    folders.write_setting(folder, 'contest', link.link_of(contest, contests, 'contest'))
+    new = link.link_of(contest, contests, 'contest')
+    if not same:
+        forget_contest(folder, old, new, state)
+    folders.write_setting(folder, 'contest', new)
     print(color('Linked.', 32))
     return 0
 
@@ -260,9 +295,22 @@ def command_run(args):
         raise PshError(f'{missing[0]} does not exist.')
     chosen = [path for path in paths if path.suffix in ('.cpp', '.cc')]
     named = [path for path in paths if path not in chosen]
-    files = sources.with_grader(chosen or default_sources())
+    solution = chosen or default_sources()
+    files = sources.with_grader(solution)
 
-    inputs = [] if args.interactive else named or samples.find_inputs(files[0].parent)
+    problem = folders.read_settings(files[0].parent)
+    kind = problem.get('type')
+    has_grader = len(files) > len(solution) or any(path.stem.lower() in push.GRADERS for path in files)
+    if len(files) > 1:
+        print(color(f'Compiling {" ".join(path.name for path in files)}', 2))
+    if kind == 'communication' and not has_grader:
+        raise PshError('This problem runs two programs that talk to each other. psh needs its grader.cpp for that.')
+    if kind == 'grader' and not has_grader and not any(sources.has_main(path) for path in files):
+        raise PshError('This problem needs its grader. Put grader.cpp and its header here, or try psh fetch.')
+    by_hand = args.interactive or kind == 'interactive' and not has_grader and not named
+    if by_hand and not args.interactive:
+        print(color('Interactive problem: answer as the judge would.', 2))
+    inputs = [] if by_hand else named or samples.find_inputs(files[0].parent)
     if not named and len(inputs) > 1:
         # psh new makes an empty 1.in. Something must still run if all are empty.
         filled = [path for path in inputs if not samples.is_empty(path)] or inputs[:1]
@@ -275,11 +323,17 @@ def command_run(args):
 
     program = compile_program(args.check)
     if program is None:
+        template = folders.find_template(files[0].resolve().parent.parent).read_text(errors='replace')
+        if all(push.is_untouched(path, template) for path in files):
+            print(f'{files[0]} is still the template: nothing is written yet.', file=sys.stderr)
         return 2
+    args.time = args.time or max(10, problem.get('time', 0))
+    args.memory = args.memory or max(1024, int(problem.get('memory', 0)))
     if not inputs:
         print(color('Reading from the terminal, without limits.', 2))
         return 0 if runner.execute_by_hand(program, args.memory * 2**20) == 0 else 1
-    return report.run_inputs(program, inputs, args, sources.fixed_names(files), lambda: compile_program(True))
+    return report.run_inputs(program, inputs, args, sources.fixed_names(files),
+                             lambda: compile_program(True), problem)
 
 
 def default_sources():
@@ -343,6 +397,57 @@ def command_push(args):
     return 1 if failed else 0
 
 
+def command_fetch(args):
+    folder, contest_link, problems = push.linked_folders(Path.cwd())
+    state = account.call('/user/state')
+    contest = link.find(state['catalog']['contests'], contest_link, 'contest') if contest_link else None
+    if contest:
+        print(color(contest['title'], 1))
+    return fetch_problems(state, contest, problems, folders.find_template(folder))
+
+
+def fetch_problems(state, contest, paths, template):
+    """Write what ps-checklist has for each folder. Return 1 if any has nothing to test with."""
+    template = template.read_text(errors='replace')
+    problems, wrong = {}, {}
+    for path in paths:
+        try:
+            problems[path] = push.problem_for(state, contest, path)[:2]
+        except PshError as error:
+            wrong[path] = error
+    stored = fetch.stored(list(dict.fromkeys(problem for problem, _ in problems.values()))) if problems else {}
+    entries = {problem['id']: problem for problem in state['catalog']['problems']}
+    offline, failed = None, 0
+    for path in paths:
+        problem, label = problems.get(path, (None, '?'))
+        reason, words = wrong.get(path), ''
+        if problem:
+            parts = stored.get(problem, {})
+            try:
+                if not fetch.is_enough(parts):
+                    if offline:
+                        raise offline
+                    parts = fetch.from_judge(problem)
+            except PshError as error:
+                # The folder can still get its type or grader. A refused session ends everything.
+                if isinstance(error, account.ApiError) and error.status in (401, 429):
+                    raise
+                offline = error if isinstance(error, fetch.Offline) else offline
+                reason = error
+            try:
+                entry = entries[problem]
+                words = fetch.write_all(path, entry['title'], link.link_of(entry, entries.values(), 'problem'), parts, template)
+            except (PshError, OSError) as error:
+                reason = error
+        print(f'  {path.name} → {label}  {color(words, 32)}{"; " if words and reason else ""}'
+              + (color(f'no samples: {reason}' if problem else str(reason), 33) if reason else ''))
+        if reason:
+            failed += 1
+            if address := next((value for value in entries.get(problem, {}).get('link', {}).values() if value), None):
+                print(f'       {address}')
+    return 1 if failed else 0
+
+
 def positive(kind):
     def parse(text):
         value = kind(text)
@@ -375,10 +480,13 @@ def build_parser():
     run.add_argument('files', nargs='*', help='other sources (.cpp) or only these inputs')
     run.add_argument('-g', '--check', action='store_true', help='find bad memory access, overflow and bad indexes')
     run.add_argument('-i', '--interactive', action='store_true', help='type the input yourself')
-    run.add_argument('-t', '--time', type=positive(float), default=10, metavar='S', help='time limit (default: 10 s)')
-    run.add_argument('-m', '--memory', type=positive(int), default=1024, metavar='MB', help='memory limit (default: 1024 MB)')
-    run.add_argument('-e', '--eps', type=positive(float), metavar='X', help='accept numbers this close, such as 1e-6')
+    run.add_argument('-t', '--time', type=positive(float), metavar='S', help='time limit (default: 10 s)')
+    run.add_argument('-m', '--memory', type=positive(int), metavar='MB', help='memory limit (default: 1024 MB)')
+    run.add_argument('-e', '--eps', type=positive(float), metavar='X', help='how close decimals must be (default: 1e-6)')
     run.set_defaults(run=command_run)
+
+    get = commands.add_parser('fetch', help='get samples, graders and problem types from ps-checklist')
+    get.set_defaults(run=command_fetch)
 
     login = commands.add_parser('login', help='sign in to ps-checklist')
     login.add_argument('--site', default=account.SITE, metavar='URL', help='another ps-checklist site')

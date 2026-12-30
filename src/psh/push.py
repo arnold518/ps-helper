@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from . import PshError
+from . import PshError, samples
 from .folders import folder_name, read_settings
 from .link import find
 
@@ -66,6 +66,11 @@ def solution_names(folder):
     return found
 
 
+def is_untouched(path, template):
+    """Whether this is still the template, or the example solution that psh fetch wrote."""
+    return path.read_text(errors='replace').split() in ([], template.split()) or samples.is_ours(path)
+
+
 def read_solution(folder, template):
     """Return the files to save, or None if there is nothing to save yet."""
     files, total = [], 0
@@ -83,6 +88,6 @@ def read_solution(folder, template):
         files.append({'name': name, 'text': text})
     if len(files) > MAX_FILES or total > MAX_BYTES:
         raise PshError('too large; the limit is 10 files and 256 KB')
-    if all(file['text'].split() in ([], template.split()) for file in files):
+    if all(is_untouched(folder / name, template) for name in solution_names(folder)):
         return None
     return files

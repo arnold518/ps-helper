@@ -182,9 +182,26 @@ def test_compare():
     assert same('1 2\n3', '1 2\n4') == 'output line 2: expected 3, got 4'
     assert 'ends early' in same('1 2', '1')
     assert 'extra output on line 2' in same('1', '1\n2')
-    assert same('0.5', '0.50000001')
-    assert same('0.5', '0.50000001', 1e-6) is None
-    assert same('nan', '1', 1e-6)
+    assert same('YES', 'Yes')
+
+
+def test_compare_decimals():
+    same = samples.first_difference
+    assert same('0.5 1.50', '0.500000 1.5000001') is None
+    assert same('2000000.0', '2000001') is None  # relative error
+    assert same('1e-3', '0.001') is None
+    assert same('0.5', '0.50001')
+    assert same('0.5', '0.50001', 1e-4) is None
+    assert same('0.5', '0.50000001', 1e-9)
+    # Whole numbers are exact, even with -e.
+    assert same('1000000000000000001', '1000000000000000002', 1e-6)
+    assert same('10000000', '10000001', 1e-6)
+    # A decimal for a whole number is accepted only on request, and psh says so.
+    assert '-e 1e-6 accepts this' in same('3', '3.000')
+    assert 'accepts this' not in same('3', '3.5')
+    assert same('3', '3.0000001', 1e-6) is None
+    for word in ('nan', 'inf', '1_0', '1e999'):
+        assert same('10.0', word, 1e-6)
 
 
 # --- run
