@@ -6,6 +6,13 @@ why, the checks run, and their limits. Current state is in the
 
 ## 2026-12-30
 
+### psh config and psh help
+
+- `psh config` shows and changes the settings, and shows the template and account in use. `psh`
+  alone and `psh help` show what it can do, grouped by when it is needed.
+- The user stopped work on `psh` here, so its two records are closed. `psh stress` waits.
+- Checks: 152 tests pass on native Ubuntu. Not run on WSL.
+
 ### Time and memory limits in the settings
 
 - `time` and `memory` in `config.toml` set the default limits of `psh run`. `-t` and `-m` still

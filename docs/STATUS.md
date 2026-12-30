@@ -17,12 +17,13 @@ work state changes. Keep dated decisions and validation results in
   fixed file names and crash checks, was tested on native Ubuntu only.
 - `psh login` and `push`, which save code to the online ps-checklist.
 - `psh fetch`, which gets samples, graders and problem details from it.
+- `psh config` and `psh help`.
 - `psh link` and `psh new LINK`, which connect folders to ps-checklist and import missing
   contests. The import was run with a local account, not yet online.
 
 ## In progress
 
-The user chose to start with psh. The two pages wait for their agreement.
+`psh` is finished for now. The two pages wait for the user's agreement.
 
 - [Initial design](records/2026-12-27-initial-design.md): overview, decisions
   so far and build order.
@@ -30,10 +31,6 @@ The user chose to start with psh. The two pages wait for their agreement.
   in ps-checklist, and the attempt record all parts share.
 - [Editor page](records/2026-12-28-editor-page-plan.md): online C++ IDE with a
   terminal, running code on the user's machine.
-- [psh](records/2026-12-28-psh-plan.md): the command-line tool. Next:
-  Polygon-style stress tests.
-- [psh link and fetch](records/2026-12-28-psh-link-plan.md): both work online. The crawler on the
-  old computer still needs `git pull` and a restart, for samples from QOJ, oj.uz and DOJ.
 - [ps-checklist changes](records/2026-12-28-ps-checklist-changes-plan.md):
   code storage, repeated practice, and notes and solutions on the site are online.
   So are samples, problem types and graders. To do: moving the crawler.
@@ -42,6 +39,12 @@ The user chose to start with psh. The two pages wait for their agreement.
 
 ## Open items
 
+- The crawler on the old computer needs `git pull` and a restart, for samples from QOJ, oj.uz and
+  DOJ ([record](records/2026-12-28-psh-link-plan.md)).
+- Seven oj.uz packages have no usable grader, such as JOI18_airline and IOI10_maze.
+- `psh stress`, and AI help to write its generator, validator, checker and brute force
+  ([record](records/2026-12-28-psh-plan.md)). Other planned commands there are not built either.
+- `psh` since 2026-12-29 was tested on native Ubuntu only, not on WSL.
 - The old computer's ps-checklist database refuses new migrations, because its
   history lists three that are not in the repository.
 - The online ps-checklist database has the user's records; the user checked the

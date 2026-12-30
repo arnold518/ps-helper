@@ -14,14 +14,23 @@ VIRTUAL_ENV=~/.venvs/ps-helper uv pip install -e .
 ln -s ~/.venvs/ps-helper/bin/psh ~/.local/bin/psh
 ```
 
-Optional settings, in `~/.config/psh/`:
+`psh` alone shows what it can do, and `psh help run` every option of a command.
 
-- `config.toml` with `practice = "~/path/to/practice"`: where `psh new` makes
-  contest folders. Without it, they go in the current folder.
-  `time = 10` and `memory = 1024`, in seconds and MB, are the limits of `psh run`. These are
-  the defaults.
-- `template.cpp`: the starting `main.cpp`. A `template.cpp` inside a contest
-  folder is used first. Without either, the packaged one is used.
+## Settings
+
+```bash
+psh config                       # show them, with the template and account in use
+psh config practice ~/practice   # where psh new makes contest folders
+psh config time 5                # limits of psh run, in seconds and MB
+psh config memory 512
+psh config time default          # back to the usual value
+```
+
+Without them, contest folders go in the current folder, and the limits are 10 seconds and
+1024 MB. They are saved in `~/.config/psh/config.toml`, separately on each computer.
+
+A `template.cpp` in `~/.config/psh/` is the starting `main.cpp`. One inside a contest folder is
+used first. Without either, the packaged one is used.
 
 ## Start a contest
 
@@ -175,8 +184,8 @@ and the line in your code. `psh run -g` shows the full report.
 - Flags are `-O2 -std=gnu++20 -Wfatal-errors`. The first run prepares
   `bits/stdc++.h` for them in `~/.cache/psh`, which takes a few seconds.
 - The limits stop a program after 10 seconds, 1 GB or 64 MB of output. Set others with
-  `-t` and `-m`, or for every run in `config.toml`. A problem's own limits are not used. The stack may use
-  all of the memory. With `-g` the program may use twice the memory. Times are for this
+  `-t` and `-m`, or for every run with `psh config`. A problem's own limits are not used. The
+  stack may use all of the memory. With `-g` the program may use twice the memory. Times are for this
   machine. Memory below 32 MB is not measured.
 - Programs run with your own permissions: there is no sandbox yet.
 - The exit code is 0 when nothing failed, 1 when a run failed and 2 when

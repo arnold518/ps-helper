@@ -1,15 +1,16 @@
 # psh link plan
 
-Started: 2026-12-28. Status: open. Code state: planned at `fe460b2`, `psh link` built on `604c1e1`; `psh fetch` is not built.
+Started: 2026-12-28. Status: closed 2026-12-30. Code state: planned at `fe460b2`, `psh link` built on `604c1e1`, `psh fetch` on `f2cbc0e`.
 
 ## Summary
 
 `psh link` tells `psh` which contest or problem a folder is, through
-ps-checklist. `psh fetch` later brings in samples and graders under the standard
-names that [`psh run`](2026-12-28-psh-plan.md) expects. `psh login` and
-`psh push` are built, and so are `psh link` and `psh new LINK`; the last section says how
-they differ from the plan. `psh fetch` is not built. Its present proposal is the last section
-of 2026-12-30: samples are stored in ps-checklist, which reads the judge when it has none.
+ps-checklist. `psh fetch` brings in samples, graders and problem types under the standard names
+that [`psh run`](2026-12-28-psh-plan.md) expects. Both are built and work online. ps-checklist
+stores the data, and reads the judge's page when it has no samples. Time and memory limits are
+not stored. Left for later, in the open items of the [status](../STATUS.md): new code for the
+crawler on the old computer, and seven oj.uz packages without a usable grader. Earlier sections
+describe proposals that later ones replace.
 
 ## 2026-12-28 — Investigation
 
@@ -612,5 +613,10 @@ the limits until the next release; `psh` ignores them.
 Released the same day with the user's approval: backup `20261230T082306Z`, API version `0578253f`,
 then the migration. Online has 5,816 types and no limits, and samples and graders are unchanged.
 `psh fetch` with the user's account still works.
+
+## 2026-12-30 — Stopped here
+
+The user stopped work on `psh` for now: the commands that matter most and need no AI exist. `psh
+help` and `psh config` were added last. What remains is in the summary.
 
 [Topic records](README.md)

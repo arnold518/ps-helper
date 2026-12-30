@@ -328,8 +328,8 @@ def command_run(args):
             print(f'{files[0]} is still the template: nothing is written yet.', file=sys.stderr)
         return 2
     config = folders.load_config()
-    args.time = args.time or config.get('time', 10)
-    args.memory = args.memory or int(config.get('memory', 1024)) or 1
+    args.time = args.time or config.get('time', folders.LIMITS['time'])
+    args.memory = args.memory or int(config.get('memory', folders.LIMITS['memory'])) or 1
     if not inputs:
         print(color('Reading from the terminal, without limits.', 2))
         return 0 if runner.execute_by_hand(program, args.memory * 2**20) == 0 else 1
@@ -449,6 +449,57 @@ def fetch_problems(state, contest, paths, template):
     return 1 if failed else 0
 
 
+def command_help(args):
+    parser = build_parser()
+    if not args.command:
+        print(OVERVIEW)
+        return 0
+    # argparse prints the help of a command, or an error with the known commands.
+    parser.parse_args([args.command, '--help'])
+
+
+def command_config(args):
+    if args.key is None:
+        return show_config()
+    if not args.value:
+        raise PshError(f'Give a value too, for example: psh config {args.key} {CONFIG[args.key]}')
+    text = ' '.join(args.value)
+    if text == 'default':
+        value = None
+    elif args.key == 'practice':
+        path = Path(text).expanduser().resolve()
+        if not path.is_dir():
+            raise PshError(f'The folder {path} does not exist.')
+        value = str(path)
+    else:
+        try:
+            value = positive(int if args.key == 'memory' else float)(text)
+        except ValueError:
+            raise PshError(f'{args.key} must be a positive number, such as {CONFIG[args.key]}.') from None
+        value = int(value) if value == int(value) else value
+    folders.write_config(args.key, value)
+    return show_config()
+
+
+def show_config():
+    config = folders.load_config()
+    rows = [('practice', config.get('practice') or 'where you are', 'contest folders go here')]
+    rows += [(key, f'{config.get(key, usual):g} {unit}', f'limit of psh run, or {flag} for one run')
+             for (key, usual), unit, flag in zip(folders.LIMITS.items(), ('s', 'MB'), ('-t', '-m'))]
+    width = max(len(value) for _, value, _ in rows)
+    for key, value, meaning in rows:
+        note = '' if key in config else ' (default)'
+        print(f'  {key:9} {value:{width}}  {color(meaning + note, 2)}')
+    template = folders.find_template(folders.config_dir())
+    print(f'\n  template  {template}')
+    try:
+        print(f'  account   {account.read_session()["email"]}')
+    except PshError as error:
+        print(f'  account   {error}')
+    print(f'\nSaved in {folders.config_path()}. To change one: psh config time 5, or psh config time default')
+    return 0
+
+
 def positive(kind):
     def parse(text):
         value = kind(text)
@@ -459,9 +510,46 @@ def positive(kind):
     return parse
 
 
+CONFIG = {'practice': '~/practice', 'time': '5', 'memory': '512'}
+OVERVIEW = """\
+psh sets up contest folders, tests your solutions and saves them to ps-checklist.
+
+Start
+  psh new LINK      today's folder for a contest, with its samples
+  psh new 13        without a link: AA to MM, still empty. Or name them: psh new A B C1
+  psh add D         one more problem
+
+Solve, in a problem folder
+  psh run           compile, run every sample and compare
+  psh run 2.in      only this input
+  psh run -g        find bad memory access, overflow and bad indexes
+  psh run -i        type the input yourself
+
+ps-checklist
+  psh link LINK     tell which contest or problem a folder is
+  psh fetch         get samples, graders and problem details
+  psh push          save your solutions
+
+Setup
+  psh login         sign in to ps-checklist
+  psh config        see or change your settings
+
+psh help COMMAND shows every option of a command."""
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog='psh', description='Set up and test problem solving folders.')
-    commands = parser.add_subparsers(required=True, metavar='command')
+    commands = parser.add_subparsers(metavar='command')
+    parser.set_defaults(run=command_help, command=None)
+
+    explain = commands.add_parser('help', help='show what psh can do, or the options of a command')
+    explain.add_argument('command', nargs='?', help='such as run')
+    explain.set_defaults(run=command_help)
+
+    settings = commands.add_parser('config', help='see or change your settings')
+    settings.add_argument('key', nargs='?', choices=CONFIG, help='which setting')
+    settings.add_argument('value', nargs='*', default=None, help='its new value, or default to remove it')
+    settings.set_defaults(run=command_config)
 
     new = commands.add_parser('new', help='start a new contest folder')
     new.add_argument('problems', nargs='+', help='how many problems, their labels, or the contest link: 13, or A B C1')

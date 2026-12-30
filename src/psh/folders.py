@@ -14,11 +14,17 @@ from . import PshError
 KINDS = ('batch', 'grader', 'interactive', 'communication', 'output_only')
 # What psh fetch writes about a problem. Another problem makes all of it wrong.
 ABOUT = ('title', 'problem', 'type', 'special_judge', 'tolerance')
+# The limits of psh run, in seconds and MB.
+LIMITS = {'time': 10, 'memory': 1024}
 PACKAGED_TEMPLATE = Path(__file__).with_name('template.cpp')
 
 
 def config_dir():
     return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'psh'
+
+
+def config_path():
+    return config_dir() / 'config.toml'
 
 
 def check_number(path, settings, key):
@@ -28,7 +34,7 @@ def check_number(path, settings, key):
 
 
 def load_config():
-    path = config_dir() / 'config.toml'
+    path = config_path()
     try:
         config = tomllib.loads(path.read_text())
     except FileNotFoundError:
@@ -38,7 +44,7 @@ def load_config():
     practice = config.get('practice')
     if practice is not None and not isinstance(practice, str):
         raise PshError(f'{path}: practice must be a folder path in quotes')
-    for key in ('time', 'memory'):
+    for key in LIMITS:
         check_number(path, config, key)
     return config
 
@@ -66,9 +72,22 @@ def read_settings(folder):
 
 
 def write_setting(folder, key, value):
-    """Set one line of psh.toml, or remove it for None, and keep the rest as it is."""
-    path = folder / 'psh.toml'
-    expected = {**read_settings(folder), key: value}
+    """Set one line of psh.toml, or remove it for None."""
+    write_line(folder / 'psh.toml', read_settings(folder), key, value)
+
+
+def write_config(key, value):
+    """The same for config.toml."""
+    settings = load_config()
+    config_dir().mkdir(parents=True, exist_ok=True)
+    write_line(config_path(), settings, key, value)
+
+
+def write_line(path, settings, key, value):
+    """Change one line of a settings file and keep the rest as it is."""
+    if value is None and key not in settings:
+        return
+    expected = {**settings, key: value}
     if value is None:
         del expected[key]
     text = path.read_text() if path.exists() else ''
@@ -84,7 +103,7 @@ def write_setting(folder, key, value):
     if not correct:
         raise PshError(f'{path} could not be changed safely. '
                        + (f'Write this line in it: {line.strip()}' if line else f'Remove its line for {key}.'))
-    temporary = folder / '.psh.toml.new'
+    temporary = path.with_name(f'.{path.name}.new')
     temporary.write_text(changed)
     os.replace(temporary, path)
 
